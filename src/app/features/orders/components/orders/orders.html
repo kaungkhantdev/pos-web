@@ -69,7 +69,7 @@
         </thead>
         <tbody class="divide-y divide-gray-100">
           @for (o of rows(); track o.id) {
-            <tr class="hover:bg-gray-50">
+            <tr class="hover:bg-gray-50 cursor-pointer" (click)="view(o, viewBtn)" [attr.data-order-row]="o.id">
               <td class="px-5 py-4 font-semibold text-gray-900 whitespace-nowrap">#{{ o.id }}</td>
               <td class="px-5 py-4">
                 <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ typeStyle[o.type].badge }}">
@@ -86,11 +86,11 @@
               <td class="px-5 py-4 text-gray-500">{{ o.createdAt | date: 'HH:mm' }}</td>
               <td class="px-5 py-4">
                 <div class="flex items-center justify-end gap-1">
-                  <button type="button" (click)="view(o)" [attr.aria-label]="'View ' + o.id" title="View"
+                  <button #viewBtn type="button" (click)="view(o, viewBtn); $event.stopPropagation()" [attr.aria-label]="'View ' + o.id" title="View"
                           class="w-8 h-8 rounded-lg text-gray-400 hover:text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center">
                     <i class="hgi-stroke hgi-view text-base" aria-hidden="true"></i>
                   </button>
-                  <button type="button" (click)="print(o)" [attr.aria-label]="'Print ticket for ' + o.id" title="Print ticket"
+                  <button type="button" (click)="print(o); $event.stopPropagation()" [attr.aria-label]="'Print ticket for ' + o.id" title="Print ticket"
                           class="w-8 h-8 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 flex items-center justify-center">
                     <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i>
                   </button>
@@ -132,76 +132,8 @@
 </div>
 
 <!-- ===================== ORDER DETAIL ===================== -->
-<app-modal [(open)]="detailOpen">
-  @if (viewing(); as o) {
-    <div class="flex items-center justify-between p-5 border-b border-gray-100">
-      <div class="flex items-center gap-3">
-        <span class="w-10 h-10 rounded-xl bg-[#00c066]/10 text-[#00994f] flex items-center justify-center">
-          <i class="hgi-stroke hgi-invoice-03 text-lg" aria-hidden="true"></i>
-        </span>
-        <div>
-          <h3 class="text-lg font-semibold text-gray-900">#{{ o.id }}</h3>
-          <p class="text-xs text-gray-400">{{ where(o) }} · {{ o.type | orderTypeLabel }} · {{ o.createdAt | date: 'dd MMM HH:mm' }}</p>
-        </div>
-      </div>
-      <button type="button" (click)="detailOpen.set(false)" aria-label="Close"
-              class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400">
-        <i class="hgi-stroke hgi-cancel-01" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <div class="px-6 pt-5">
-      <p class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Order status</p>
-      <div class="grid grid-cols-4 gap-1 bg-[#f4f4f5] rounded-xl p-1" role="radiogroup" aria-label="Order status">
-        @for (s of statusSteps; track s) {
-          @let on = o.status === s;
-          <button type="button" role="radio" [attr.aria-checked]="on"
-                  [disabled]="o.status === 'paid'"
-                  [title]="s === 'paid' && !on ? 'Opens POS to take payment' : ''"
-                  (click)="setStatus(o, s)"
-                  class="h-9 rounded-lg text-xs disabled:cursor-not-allowed"
-                  [class]="on ? 'font-semibold text-white ' + statusStyle[s].active : 'font-medium text-gray-500 hover:bg-white'">
-            {{ statusStyle[s].label }}
-          </button>
-        }
-      </div>
-    </div>
-
-    <div class="px-6 py-5 text-sm space-y-3">
-      @for (line of o.lines; track $index) {
-        <div class="flex justify-between gap-3">
-          <div>
-            <p class="font-medium text-gray-800">{{ line.name }} ×{{ line.qty }}</p>
-            @if (line.note) { <p class="text-xs text-amber-600">{{ line.note }}</p> }
-          </div>
-          <span class="text-gray-900 whitespace-nowrap">{{ line.price * line.qty | baht }}</span>
-        </div>
-      }
-      <div class="flex justify-between text-gray-500 pt-2 border-t border-dashed border-gray-200">
-        <span>Tax ({{ taxPercent }}%)</span><span>{{ tax(o) | baht: 2 }}</span>
-      </div>
-      <div class="flex justify-between font-semibold text-gray-900 pt-2 border-t border-dashed border-gray-200">
-        <span>Total</span><span class="text-[#00994f]">{{ total(o) | baht: 2 }}</span>
-      </div>
-    </div>
-
-    <div class="flex gap-3 p-5 border-t border-gray-100">
-      <button type="button" (click)="detailOpen.set(false)"
-              class="flex-1 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Close</button>
-      @if (o.status === 'paid') {
-        <button type="button" (click)="print(o)"
-                class="flex-1 h-10 rounded-xl bg-[#1b1b1d] hover:bg-black text-white text-sm font-semibold flex items-center justify-center gap-2">
-          <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i> Print Receipt
-        </button>
-      } @else {
-        <button type="button" (click)="pay(o)"
-                class="flex-1 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold flex items-center justify-center gap-2">
-          <i class="hgi-stroke hgi-credit-card text-base" aria-hidden="true"></i> Pay
-        </button>
-      }
-    </div>
-  }
-</app-modal>
+<app-order-detail [order]="viewing()" [(open)]="detailOpen"
+                  (changed)="saveOrder($event)" (pay)="pay($event)" (closed)="onDetailClosed()" />
 
 <!-- Kit's line icons for order types -->
 <ng-template #typeIcon let-paths let-size="size">

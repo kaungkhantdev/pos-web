@@ -1,0 +1,337 @@
+<div class="od-wrap" [class.open]="open()" [attr.aria-hidden]="!open()">
+  <div class="od-backdrop" (click)="close()"></div>
+
+  <section #panel class="od-panel" role="dialog" aria-modal="true" aria-labelledby="odTitle" tabindex="-1">
+    @if (order(); as o) {
+      @let m = money()!;
+
+      <header class="flex items-start gap-3 p-5 border-b border-gray-100">
+        <span class="w-10 h-10 rounded-xl bg-[#00c066]/10 text-[#00994f] flex items-center justify-center shrink-0">
+          <i class="hgi-stroke hgi-invoice-03 text-lg leading-none" aria-hidden="true"></i>
+        </span>
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="odTitle" class="text-lg font-semibold text-gray-900">#{{ o.id }}</h2>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full {{ statusStyle[o.status].badge }}" data-od-status>
+              {{ statusStyle[o.status].label }}
+            </span>
+          </div>
+          <p class="text-xs text-gray-500 mt-0.5">
+            {{ o.type | orderTypeLabel }} · {{ placeLabel(o) }} · Today {{ o.createdAt | date: 'HH:mm' }}
+          </p>
+        </div>
+        <button #closeBtn type="button" (click)="close()" aria-label="Close order details"
+                class="w-9 h-9 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400 shrink-0">
+          <i class="hgi-stroke hgi-cancel-01 text-lg leading-none" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="od-body">
+        <!-- Details -->
+        <section class="od-sec">
+          @let place = placeField(o);
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-3">
+            <div>
+              <dt class="text-xs text-gray-400">Type</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5 inline-flex items-center gap-1.5">
+                <i class="hgi-stroke {{ typeIcon[o.type] }} text-base leading-none text-gray-400" aria-hidden="true"></i>
+                {{ o.type | orderTypeLabel }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-400">{{ place.label }}</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5">{{ place.value }}</dd>
+            </div>
+            @if (o.guests) {
+              <div>
+                <dt class="text-xs text-gray-400">Guests</dt>
+                <dd class="text-sm font-medium text-gray-900 mt-0.5">{{ o.guests }}</dd>
+              </div>
+            }
+            <div>
+              <dt class="text-xs text-gray-400">Cashier</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5">{{ o.cashier }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-400">Opened</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5">Today {{ o.createdAt | date: 'HH:mm' }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-400">Closed</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5">
+                @if (o.closedAt) { Today {{ o.closedAt | date: 'HH:mm' }} } @else {
+                  <span class="text-gray-400 font-normal">Still open</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs text-gray-400">Customer</dt>
+              <dd class="text-sm font-medium text-gray-900 mt-0.5">
+                @if (o.customer; as c) {
+                  {{ c.name }}
+                  @if (c.phone) { <span class="block text-xs font-normal text-gray-500">{{ c.phone }}</span> }
+                } @else {
+                  <span class="text-gray-400 font-normal">Walk-in</span>
+                }
+              </dd>
+            </div>
+            @if (o.customer?.address) {
+              <div>
+                <dt class="text-xs text-gray-400">Deliver to</dt>
+                <dd class="text-sm text-gray-900 mt-0.5">{{ o.customer?.address }}</dd>
+              </div>
+            }
+          </dl>
+          @if (o.note) {
+            <p class="mt-3 text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2 flex gap-2">
+              <i class="hgi-stroke hgi-note-edit text-sm leading-none" aria-hidden="true"></i>{{ o.note }}
+            </p>
+          }
+        </section>
+
+        <!-- Items -->
+        <section class="od-sec">
+          <h3 class="od-h"><span>Items</span><span class="normal-case tracking-normal">{{ o.lines.length }} lines</span></h3>
+          <ul class="space-y-3">
+            @for (l of o.lines; track $index) {
+              <li class="flex gap-3">
+                <span class="w-7 h-7 rounded-lg bg-[#f4f4f5] text-xs font-semibold text-gray-700 flex items-center justify-center shrink-0">{{ l.qty }}×</span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-900">{{ l.name }}</p>
+                  <p class="text-xs text-gray-400">{{ l.price | baht }} each</p>
+                  @for (mod of l.modifiers ?? []; track mod.name) {
+                    <p class="text-xs text-gray-600">
+                      + {{ mod.name }}
+                      @if (mod.priceDelta) { <span class="text-gray-400">{{ mod.priceDelta | baht }}</span> }
+                    </p>
+                  }
+                  @if (l.note) { <p class="text-xs text-amber-600 mt-0.5">“{{ l.note }}”</p> }
+                </div>
+                <span class="text-sm font-medium text-gray-900">{{ lineTotal(l) | baht }}</span>
+              </li>
+            }
+          </ul>
+          <div class="mt-4 pt-3 border-t border-dashed border-gray-200 space-y-1.5 text-sm">
+            <div class="flex justify-between text-gray-500"><span>Subtotal</span><span>{{ m.total | baht }}</span></div>
+            <div class="flex justify-between text-gray-500"><span>VAT 7% (included)</span><span>{{ vat() | baht: 2 }}</span></div>
+            <div class="flex justify-between font-semibold text-gray-900 pt-1.5">
+              <span>Total</span><span class="text-[#00994f]">{{ m.total | baht }}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Kitchen tickets -->
+        <section class="od-sec">
+          <h3 class="od-h"><span>Kitchen tickets</span></h3>
+          <ul class="space-y-2">
+            @for (k of o.tickets; track k.no) {
+              <li class="flex items-center gap-3 rounded-xl border border-gray-100 p-3">
+                <span class="w-9 h-9 rounded-lg bg-[#f4f4f5] text-gray-500 flex items-center justify-center shrink-0">
+                  <i class="hgi-stroke {{ k.station === 'Bar' ? 'hgi-coffee-02' : 'hgi-chef-hat' }} text-lg leading-none" aria-hidden="true"></i>
+                </span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-900">{{ k.station }} <span class="text-gray-400 font-normal">· {{ k.no }}</span></p>
+                  <p class="text-xs text-gray-500 truncate">{{ ticketItems(k) }}</p>
+                  <p class="text-xs text-gray-400">{{ ticketTimes(k) }}</p>
+                </div>
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full {{ ticketStyle[k.status].badge }}">{{ ticketStyle[k.status].label }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <!-- Payments -->
+        <section class="od-sec">
+          <h3 class="od-h"><span>Payments</span></h3>
+          @if (!o.payments.length) {
+            <p class="text-sm text-gray-500">No payments yet.</p>
+          } @else {
+            <ul class="space-y-2" data-od-payments>
+              @for (p of o.payments; track $index) {
+                @let neg = p.amount < 0;
+                @let detail = paymentDetail(p);
+                <li class="flex items-center gap-3 rounded-xl p-3" [class]="neg ? 'bg-red-50' : 'bg-[#f9fafb]'" [attr.data-refund]="neg || null">
+                  <span class="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0" [class]="neg ? 'text-red-500' : 'text-gray-500'">
+                    <i class="hgi-stroke {{ neg ? 'hgi-arrow-turn-backward' : methods[p.method].icon }} text-lg leading-none" aria-hidden="true"></i>
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium" [class]="neg ? 'text-red-600' : 'text-gray-900'">
+                      {{ neg ? 'Refund · ' : '' }}{{ methods[p.method].label }}
+                    </p>
+                    @if (detail) { <p class="text-xs text-gray-500 truncate">{{ detail }}</p> }
+                    <p class="text-xs text-gray-400">{{ hhmm(p.at) }} · {{ p.by }}</p>
+                  </div>
+                  <span class="text-sm font-semibold" [class]="neg ? 'text-red-600' : 'text-gray-900'">{{ neg ? '−' : '' }}{{ abs(p.amount) | baht }}</span>
+                </li>
+              }
+            </ul>
+          }
+          <div class="mt-3 space-y-1.5 text-sm">
+            <div class="flex justify-between text-gray-500"><span>Paid</span><span>{{ m.paid | baht }}</span></div>
+            @if (m.refunded) {
+              <div class="flex justify-between text-red-600"><span>Refunded</span><span>−{{ m.refunded | baht }}</span></div>
+            }
+            @if (o.status !== 'voided') {
+              <div class="flex justify-between font-semibold" [class]="m.due ? 'text-amber-600' : 'text-gray-900'">
+                <span>Balance due</span><span>{{ m.due | baht }}</span>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Receipt -->
+        <section class="od-sec">
+          <h3 class="od-h"><span>Receipt</span></h3>
+          @if (o.receipt; as r) {
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="w-9 h-9 rounded-lg bg-[#00c066]/10 text-[#00994f] flex items-center justify-center shrink-0">
+                <i class="hgi-stroke hgi-invoice-01 text-lg leading-none" aria-hidden="true"></i>
+              </span>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-gray-900">{{ r.no }}</p>
+                <p class="text-xs text-gray-500">Issued by {{ r.issuedBy }} · Today {{ hhmm(r.at) }}</p>
+              </div>
+              <button type="button" (click)="reprint(o)"
+                      class="inline-flex items-center gap-2 h-9 px-3 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <i class="hgi-stroke hgi-printer text-base leading-none" aria-hidden="true"></i>Reprint receipt
+              </button>
+            </div>
+          } @else {
+            <p class="text-sm text-gray-500">
+              {{ o.status === 'voided' ? 'No receipt. This order was voided.' : 'A receipt is issued when the order is paid.' }}
+            </p>
+          }
+        </section>
+      </div>
+
+      <!-- Actions -->
+      <footer class="flex gap-3 p-4 sm:p-5 border-t border-gray-100">
+        @if (o.status === 'voided') {
+          <button type="button" (click)="close()"
+                  class="flex-1 h-11 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Close</button>
+        } @else if (!m.paid) {
+          <button type="button" (click)="voidOrder(o)" data-od-void
+                  class="flex-1 h-11 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 flex items-center justify-center gap-2">
+            <i class="hgi-stroke hgi-cancel-circle text-base leading-none" aria-hidden="true"></i>Void order
+          </button>
+          <button type="button" (click)="pay.emit(o)"
+                  class="flex-1 h-11 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold flex items-center justify-center gap-2">
+            <i class="hgi-stroke hgi-credit-card text-base leading-none" aria-hidden="true"></i>Take payment
+          </button>
+        } @else {
+          <button #refundBtn type="button" (click)="openRefund(o)" [disabled]="m.refundable <= 0" data-od-refund
+                  class="flex-1 h-11 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2">
+            <i class="hgi-stroke hgi-arrow-turn-backward text-base leading-none" aria-hidden="true"></i>
+            {{ m.refundable > 0 ? 'Refund' : 'Fully refunded' }}
+          </button>
+          <button type="button" (click)="close()"
+                  class="flex-1 h-11 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold">Done</button>
+        }
+      </footer>
+    }
+  </section>
+</div>
+
+<!-- ===================== REFUND ===================== -->
+@if (refundOpen() && order(); as o) {
+  @let m = money()!;
+  <div class="fixed inset-0 z-[60] overflow-y-auto">
+    <div class="fixed inset-0 bg-black/40" (click)="closeRefund()"></div>
+    <div class="relative z-10 min-h-full flex items-center justify-center p-4">
+      <form #refundFormEl [formGroup]="refundForm" (ngSubmit)="submitRefund(o)" novalidate
+            class="bg-white rounded-2xl w-full max-w-md" role="dialog" aria-modal="true" aria-labelledby="rfTitle">
+        <div class="flex items-start gap-3 p-5 border-b border-gray-100">
+          <span class="w-10 h-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0">
+            <i class="hgi-stroke hgi-arrow-turn-backward text-lg leading-none" aria-hidden="true"></i>
+          </span>
+          <div class="flex-1 min-w-0">
+            <h3 id="rfTitle" class="text-lg font-semibold text-gray-900">Refund #{{ o.id }}</h3>
+            <p class="text-xs text-gray-500 mt-0.5">
+              Paid {{ m.paid | baht }}@if (m.refunded) { · Already refunded {{ m.refunded | baht }} }
+            </p>
+          </div>
+          <button type="button" (click)="closeRefund()" aria-label="Close refund"
+                  class="w-9 h-9 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400 shrink-0">
+            <i class="hgi-stroke hgi-cancel-01 text-lg leading-none" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="p-5 sm:p-6 space-y-5">
+          <!-- Amount -->
+          <fieldset>
+            <legend class="block text-sm font-medium text-gray-700 mb-2">Amount</legend>
+            <div class="grid grid-cols-2 gap-1 bg-[#f4f4f5] rounded-xl p-1">
+              <label class="rf-seg"><input type="radio" name="kind" formControlName="kind" value="full" class="sr-only" /><span>Full refund</span></label>
+              <label class="rf-seg"><input type="radio" name="kind" formControlName="kind" value="partial" class="sr-only" /><span>Partial</span></label>
+            </div>
+            @if (isPartial()) {
+              <div class="relative mt-3">
+                <span class="absolute inset-y-0 left-4 flex items-center text-gray-400 text-sm">฿</span>
+                <input type="number" inputmode="decimal" min="1" step="0.01" [max]="m.refundable"
+                       formControlName="amount" aria-label="Refund amount"
+                       class="w-full h-11 pl-9 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#00c066] text-sm" />
+              </div>
+            }
+            <p class="text-xs text-gray-500 mt-2">Up to {{ m.refundable | baht }} can be refunded.</p>
+          </fieldset>
+
+          <!-- Method -->
+          <fieldset>
+            <legend class="block text-sm font-medium text-gray-700 mb-2">Refund to</legend>
+            <div class="grid grid-cols-3 gap-2">
+              @for (k of methodKeys; track k) {
+                <label class="rf-method">
+                  <input type="radio" name="method" formControlName="method" [value]="k" class="sr-only" />
+                  <i class="hgi-stroke {{ methods[k].icon }} text-xl leading-none" aria-hidden="true"></i>
+                  <span>{{ methods[k].label }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          <!-- Reason -->
+          <div>
+            <label for="rfReason" class="block text-sm font-medium text-gray-700 mb-2">Reason</label>
+            <select id="rfReason" formControlName="reason"
+                    class="w-full h-11 px-4 rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-[#00c066] text-sm">
+              <option value="">Choose a reason</option>
+              @for (r of reasons; track r) { <option [value]="r">{{ r }}</option> }
+            </select>
+            <textarea formControlName="note" rows="2" placeholder="Note (optional)" aria-label="Refund note"
+                      class="mt-2 w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#00c066] text-sm resize-none"></textarea>
+          </div>
+
+          <!-- Manager approval -->
+          <div class="rounded-xl bg-amber-50 p-4">
+            <div class="flex items-start gap-3">
+              <i class="hgi-stroke hgi-lock-key text-lg leading-none text-amber-600 mt-0.5" aria-hidden="true"></i>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-semibold text-gray-900">Manager approval</p>
+                <p class="text-xs text-gray-600 mt-0.5">A manager must enter their PIN. The refund is saved to the activity log with their name.</p>
+                <input type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Manager PIN"
+                       formControlName="pin" aria-label="Manager PIN"
+                       class="mt-3 w-36 h-10 px-4 rounded-xl border border-amber-200 bg-white focus:outline-none focus:border-[#00c066] text-sm tracking-[0.3em] placeholder:tracking-normal" />
+              </div>
+            </div>
+          </div>
+
+          @if (refundError()) {
+            <p class="text-sm text-red-600 flex items-center gap-2" role="alert" data-rf-error>
+              <i class="hgi-stroke hgi-alert-02 text-base leading-none" aria-hidden="true"></i><span>{{ refundError() }}</span>
+            </p>
+          }
+        </div>
+
+        <div class="flex gap-3 p-5 border-t border-gray-100">
+          <button type="button" (click)="closeRefund()"
+                  class="flex-1 h-11 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button type="submit"
+                  class="flex-1 h-11 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold flex items-center justify-center gap-2">
+            <i class="hgi-stroke hgi-arrow-turn-backward text-base leading-none" aria-hidden="true"></i>
+            <span>{{ refundAmount() > 0 ? 'Refund ' + (refundAmount() | baht) : 'Refund' }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

@@ -1,10 +1,22 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
+import {
+  AbstractControl,
+  FormArray,
+  FormBuilder,
+  FormGroup,
+  FormControl,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import {
   CATEGORY_OPTIONS,
+  INGREDIENT_OPTIONS,
   MAX_IMAGE_BYTES,
+  MODIFIERS,
   PRODUCTS,
+  STATION_OPTIONS,
   STOCK_BADGE,
   stockLevel,
 } from '../../data/products.mock';
@@ -13,9 +25,14 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { Product } from '../../data/product.model';
+import { Modifier, Product, RecipeLine } from '../../data/product.model';
 
+type Tab = 'items' | 'modifiers';
 type StatusFilter = 'all' | 'available' | 'unavailable' | 'low';
+type RecipeRow = FormGroup<{
+  ingredientId: FormControl<number | null>;
+  qty: FormControl<number | null>;
+}>;
 
 const PAGE_SIZE = 10;
 const TONES = [
@@ -27,7 +44,7 @@ const TONES = [
 
 @Component({
   selector: 'app-products',
-  imports: [ReactiveFormsModule, HeaderTools, Modal, BahtPipe],
+  imports: [ReactiveFormsModule, RouterLink, HeaderTools, Modal, BahtPipe],
   templateUrl: './products.html',
   host: { class: 'block' },
 })
@@ -37,15 +54,25 @@ export class Products {
   private confirm = inject(ConfirmService);
 
   categories = CATEGORY_OPTIONS;
+  stations = STATION_OPTIONS;
+  ingredients = INGREDIENT_OPTIONS;
   stockBadge = STOCK_BADGE;
   stockLevel = stockLevel;
 
+  tab = signal<Tab>('items');
+
   products = signal<Product[]>(PRODUCTS);
+  modifierList = signal<Modifier[]>(MODIFIERS);
+
   categoryName = computed(() => new Map(this.categories.map((c) => [c.id, c.name])));
+  stationById = computed(() => new Map(this.stations.map((s) => [s.id, s])));
+  ingredientById = computed(() => new Map(this.ingredients.map((i) => [i.id, i])));
+  modifierById = computed(() => new Map(this.modifierList().map((m) => [m.id, m])));
 
   // ---------- Search, filters, paging ----------
   search = signal('');
   categoryFilter = signal<number | null>(null);
+  stationFilter = signal<number | null>(null);
   status = signal<StatusFilter>('all');
   filterOpen = signal(false);
   page = signal(1);
@@ -59,14 +86,16 @@ export class Products {
   filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
     const cat = this.categoryFilter();
+    const station = this.stationFilter();
     const s = this.status();
     return this.products().filter(
       (p) =>
         (cat === null || p.categoryId === cat) &&
+        (station === null || p.stationId === station) &&
         (s === 'all' ||
           (s === 'available' && p.available) ||
           (s === 'unavailable' && !p.available) ||
-          (s === 'low' && stockLevel(p.stock) !== 'ok')) &&
+          (s === 'low' && p.trackStock && stockLevel(p.stock) !== 'ok')) &&
         (!q ||
           p.name.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q) ||
@@ -88,6 +117,10 @@ export class Products {
     this.categoryFilter.set(v ? Number(v) : null);
     this.page.set(1);
   }
+  onStation(v: string) {
+    this.stationFilter.set(v ? Number(v) : null);
+    this.page.set(1);
+  }
   setStatus(v: StatusFilter) {
     this.status.set(v);
     this.filterOpen.set(false);
@@ -107,6 +140,10 @@ export class Products {
     return level === 'ok' ? `${p.stock} in stock` : `${p.stock} left`;
   }
 
+  unit(ingredientId: number | null) {
+    return ingredientId === null ? '' : (this.ingredientById().get(ingredientId)?.unit ?? '');
+  }
+
   // ---------- Quick availability toggle (86 an item) ----------
   toggleAvailable(p: Product) {
     const available = !p.available;
@@ -117,7 +154,7 @@ export class Products {
       : this.toast.warning('Marked unavailable', `${p.name} is hidden from the POS menu.`);
   }
 
-  // ---------- Create / edit ----------
+  // ---------- Create / edit item ----------
   formOpen = signal(false);
   editing = signal<Product | null>(null);
 
@@ -126,17 +163,57 @@ export class Products {
     sku: ['', Validators.pattern(/^[A-Za-z0-9-]{3,20}$/)],
     barcode: ['', Validators.pattern(/^\d{8,14}$/)],
     categoryId: this.fb.control<number | null>(null, Validators.required),
+    stationId: this.fb.control<number | null>(null, Validators.required),
     price: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    trackStock: [false],
     stock: this.fb.control<number | null>(0, [
       Validators.required,
       Validators.min(0),
       Validators.pattern(/^\d+$/),
     ]),
+    recipe: this.fb.array<RecipeRow>([]),
     available: [true],
   });
 
+  get recipeRows() {
+    return this.form.controls.recipe;
+  }
+
+  /** mirrors the Track stock switch so the template can show recipe or stock */
+  trackStock = signal(false);
+
+  constructor() {
+    this.form.controls.trackStock.valueChanges.subscribe((on) => this.trackStock.set(on));
+  }
+
   invalid(c: AbstractControl) {
     return c.invalid && c.touched;
+  }
+
+  private recipeRow(line?: RecipeLine): RecipeRow {
+    return this.fb.group({
+      ingredientId: this.fb.control<number | null>(line?.ingredientId ?? null, Validators.required),
+      qty: this.fb.control<number | null>(line?.qty ?? null, [
+        Validators.required,
+        Validators.min(0.01),
+      ]),
+    });
+  }
+
+  addRecipeRow() {
+    this.recipeRows.push(this.recipeRow());
+  }
+
+  removeRecipeRow(i: number) {
+    this.recipeRows.removeAt(i);
+  }
+
+  /** ingredients not already used in another recipe row */
+  ingredientChoices(i: number) {
+    const taken = new Set(
+      this.recipeRows.controls.filter((_, j) => j !== i).map((r) => r.controls.ingredientId.value),
+    );
+    return this.ingredients.filter((x) => !taken.has(x.id));
   }
 
   openCreate() {
@@ -146,10 +223,13 @@ export class Products {
       sku: '',
       barcode: '',
       categoryId: this.categoryFilter(),
+      stationId: this.stationFilter() ?? this.stations[0].id,
       price: null,
+      trackStock: false,
       stock: 0,
       available: true,
     });
+    this.setRecipe([]);
     this.resetExtras([], null);
     this.formOpen.set(true);
   }
@@ -161,41 +241,67 @@ export class Products {
       sku: p.sku,
       barcode: p.barcode,
       categoryId: p.categoryId,
+      stationId: p.stationId,
       price: p.price,
+      trackStock: p.trackStock,
       stock: p.stock,
       available: p.available,
     });
-    this.resetExtras(p.modifiers, p.image);
+    this.setRecipe(p.recipe);
+    this.resetExtras(p.modifierIds, p.image);
     this.formOpen.set(true);
   }
 
-  private resetExtras(modifiers: string[], image: string | null) {
-    this.modifiers.set([...modifiers]);
-    this.addingMod.set(false);
-    this.modDraft.set('');
+  private setRecipe(lines: RecipeLine[]) {
+    this.recipeRows.clear();
+    // a new item starts with one empty row to fill in
+    for (const line of lines.length ? lines : [undefined])
+      this.recipeRows.push(this.recipeRow(line));
+  }
+
+  private resetExtras(modifierIds: number[], image: string | null) {
+    this.selectedMods.set([...modifierIds]);
     this.imagePreview.set(image);
     this.imageFile = null;
   }
 
   save() {
-    if (this.form.invalid) {
+    const raw = this.form.getRawValue();
+    // only the part that applies counts: recipe for made items, stock for bought-in ones
+    const recipeLines = raw.recipe.filter((r) => r.ingredientId !== null || r.qty !== null);
+    const recipeBad =
+      !raw.trackStock &&
+      this.recipeRows.controls.some(
+        (r) => (r.value.ingredientId !== null || r.value.qty !== null) && r.invalid,
+      );
+    const stockBad = raw.trackStock && !this.editing() && this.form.controls.stock.invalid;
+    const rest = ['name', 'sku', 'barcode', 'categoryId', 'stationId', 'price'] as const;
+
+    if (rest.some((k) => this.form.controls[k].invalid) || recipeBad || stockBad) {
       this.form.markAllAsTouched();
       return;
     }
-    const raw = this.form.getRawValue();
+
+    const current = this.editing();
     const value = {
       name: raw.name.trim(),
       sku: raw.sku.trim().toUpperCase(),
       barcode: raw.barcode.trim(),
       categoryId: raw.categoryId!,
+      stationId: raw.stationId!,
       price: raw.price!,
-      stock: raw.stock!,
+      trackStock: raw.trackStock,
+      // stock only changes through Stock In / Adjust once the item exists
+      stock: raw.trackStock ? (current?.trackStock ? current.stock : (raw.stock ?? 0)) : 0,
+      recipe: raw.trackStock
+        ? []
+        : recipeLines.map((r) => ({ ingredientId: r.ingredientId!, qty: r.qty! })),
       available: raw.available,
-      modifiers: this.modifiers(),
+      modifierIds: this.selectedMods(),
       image: this.imagePreview(),
     };
 
-    const others = this.products().filter((p) => p.id !== this.editing()?.id);
+    const others = this.products().filter((p) => p.id !== current?.id);
     let clash = false;
     if (value.sku && others.some((p) => p.sku === value.sku)) {
       this.form.controls.sku.setErrors({ duplicate: true });
@@ -207,7 +313,6 @@ export class Products {
     }
     if (clash) return;
 
-    const current = this.editing();
     if (current) {
       // TODO: PUT /api/products/{id} (multipart when imageFile is set)
       this.products.update((list) =>
@@ -252,32 +357,23 @@ export class Products {
     this.imagePreview.set(null);
   }
 
-  // ---------- Modifiers ----------
-  modifiers = signal<string[]>([]);
-  addingMod = signal(false);
-  modDraft = signal('');
-  private modInput = viewChild<ElementRef<HTMLInputElement>>('modInput');
+  // ---------- Modifiers offered on this item ----------
+  selectedMods = signal<number[]>([]);
+  modChoices = computed(() => {
+    const picked = new Set(this.selectedMods());
+    return this.modifierList().filter((m) => !picked.has(m.id));
+  });
 
-  startAddMod() {
-    this.addingMod.set(true);
-    setTimeout(() => this.modInput()?.nativeElement.focus());
+  addSelectedMod(v: string) {
+    const id = Number(v);
+    if (id && !this.selectedMods().includes(id)) this.selectedMods.update((l) => [...l, id]);
   }
 
-  addModifier() {
-    const text = this.modDraft().trim().slice(0, 30);
-    if (text && !this.modifiers().some((m) => m.toLowerCase() === text.toLowerCase())) {
-      this.modifiers.update((list) => [...list, text]);
-    }
-    this.modDraft.set('');
-    // stay in the input so several can be typed in a row; empty Enter closes it
-    if (!text) this.addingMod.set(false);
+  removeSelectedMod(id: number) {
+    this.selectedMods.update((list) => list.filter((x) => x !== id));
   }
 
-  removeModifier(m: string) {
-    this.modifiers.update((list) => list.filter((x) => x !== m));
-  }
-
-  // ---------- Delete ----------
+  // ---------- Delete item ----------
   async remove(p: Product) {
     const ok = await this.confirm.ask({
       title: 'Delete menu item?',
@@ -290,5 +386,146 @@ export class Products {
     // TODO: DELETE /api/products/{id}
     this.products.update((list) => list.filter((x) => x.id !== p.id));
     this.toast.success('Item deleted', `${p.name} has been removed from the menu.`);
+  }
+
+  // =================== Modifiers tab ===================
+  modSearch = signal('');
+  modRows = computed(() => {
+    const q = this.modSearch().trim().toLowerCase();
+    return this.modifierList().filter((m) => !q || m.name.toLowerCase().includes(q));
+  });
+
+  /** how many menu items offer this modifier */
+  modUsage = computed(() => {
+    const counts = new Map<number, number>();
+    for (const p of this.products())
+      for (const id of p.modifierIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return counts;
+  });
+
+  toggleModifier(m: Modifier) {
+    const available = !m.available;
+    // TODO: PATCH /api/modifiers/{id}/availability
+    this.modifierList.update((list) => list.map((x) => (x.id === m.id ? { ...x, available } : x)));
+    available
+      ? this.toast.success('Modifier available', `${m.name} can be added to orders again.`)
+      : this.toast.warning('Modifier unavailable', `${m.name} is hidden on the POS.`);
+  }
+
+  modFormOpen = signal(false);
+  editingMod = signal<Modifier | null>(null);
+
+  modForm = this.fb.group({
+    name: ['', [Validators.required, Validators.maxLength(40)]],
+    priceDelta: this.fb.control<number | null>(0, [Validators.required, Validators.min(0)]),
+    ingredientId: this.fb.control<number | null>(null),
+    ingredientQty: this.fb.control<number | null>({ value: null, disabled: true }, [
+      Validators.required,
+      Validators.min(0.01),
+    ]),
+    available: [true],
+  });
+
+  /** the amount only applies when the modifier uses an ingredient */
+  modIngredient = signal<number | null>(null);
+
+  private syncModQty(id: number | null) {
+    this.modIngredient.set(id);
+    const qty = this.modForm.controls.ingredientQty;
+    if (id === null) {
+      qty.setValue(null);
+      qty.disable();
+    } else {
+      qty.enable();
+    }
+  }
+
+  onModIngredient() {
+    this.syncModQty(this.modForm.controls.ingredientId.value);
+  }
+
+  openModCreate() {
+    this.editingMod.set(null);
+    this.modForm.reset({
+      name: '',
+      priceDelta: 0,
+      ingredientId: null,
+      ingredientQty: null,
+      available: true,
+    });
+    this.syncModQty(null);
+    this.modFormOpen.set(true);
+  }
+
+  openModEdit(m: Modifier) {
+    this.editingMod.set(m);
+    this.modForm.reset({
+      name: m.name,
+      priceDelta: m.priceDelta,
+      ingredientId: m.ingredientId,
+      ingredientQty: m.ingredientQty,
+      available: m.available,
+    });
+    this.syncModQty(m.ingredientId);
+    this.modFormOpen.set(true);
+  }
+
+  saveModifier() {
+    if (this.modForm.invalid) {
+      this.modForm.markAllAsTouched();
+      return;
+    }
+    const raw = this.modForm.getRawValue();
+    const value = {
+      name: raw.name.trim(),
+      priceDelta: raw.priceDelta!,
+      ingredientId: raw.ingredientId,
+      ingredientQty: raw.ingredientId === null ? null : raw.ingredientQty,
+      available: raw.available,
+    };
+    const current = this.editingMod();
+    const others = this.modifierList().filter((m) => m.id !== current?.id);
+    if (others.some((m) => m.name.toLowerCase() === value.name.toLowerCase())) {
+      this.modForm.controls.name.setErrors({ duplicate: true });
+      return;
+    }
+
+    if (current) {
+      // TODO: PUT /api/modifiers/{id}
+      this.modifierList.update((list) =>
+        list.map((m) => (m.id === current.id ? { ...m, ...value } : m)),
+      );
+      this.toast.success('Changes saved', `${value.name} has been updated.`);
+    } else {
+      // TODO: POST /api/modifiers
+      const id = Math.max(0, ...this.modifierList().map((m) => m.id)) + 1;
+      this.modifierList.update((list) => [...list, { id, ...value }]);
+      this.toast.success('Modifier created', `${value.name} can now be added to menu items.`);
+    }
+    this.modFormOpen.set(false);
+  }
+
+  async removeModifier(m: Modifier) {
+    const used = this.modUsage().get(m.id) ?? 0;
+    const ok = await this.confirm.ask({
+      title: 'Delete modifier?',
+      message: used
+        ? `${m.name} is offered on ${used} menu item${used > 1 ? 's' : ''}. It will be removed from them. This action cannot be undone.`
+        : `Are you sure you want to delete ${m.name}? This action cannot be undone.`,
+      confirmText: 'Delete',
+      cancelText: 'Dismiss',
+      confirmIcon: 'hgi-delete-02',
+    });
+    if (!ok) return;
+    // TODO: DELETE /api/modifiers/{id}
+    this.modifierList.update((list) => list.filter((x) => x.id !== m.id));
+    this.products.update((list) =>
+      list.map((p) =>
+        p.modifierIds.includes(m.id)
+          ? { ...p, modifierIds: p.modifierIds.filter((id) => id !== m.id) }
+          : p,
+      ),
+    );
+    this.toast.success('Modifier deleted', `${m.name} has been removed.`);
   }
 }

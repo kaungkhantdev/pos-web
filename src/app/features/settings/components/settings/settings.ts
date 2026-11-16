@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import {
@@ -11,13 +11,15 @@ import {
 } from '@angular/forms';
 import {
   CURRENCIES,
-  KITCHEN_PRINTERS,
   PAPER_SIZES,
   PAYMENT_OPTIONS,
   PRINT_TOGGLES,
-  RECEIPT_PRINTERS,
   SAMPLE_LINES,
 } from '../../settings.options';
+import { PDF_PRINTER } from '../../data/printing.mock';
+import { PrintingStore } from '../../data/printing.store';
+import { Printers } from '../printers/printers';
+import { Stations } from '../stations/stations';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { HasUnsavedChanges } from '../../../../core/guards/unsaved-changes.guard';
 import { ToastService } from '../../../../core/notify/toast.service';
@@ -34,7 +36,7 @@ const atLeastOne = (g: AbstractControl): ValidationErrors | null =>
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, DecimalPipe, NgTemplateOutlet, HeaderTools],
+  imports: [ReactiveFormsModule, DecimalPipe, NgTemplateOutlet, HeaderTools, Printers, Stations],
   templateUrl: './settings.html',
   host: {
     class: 'block',
@@ -46,15 +48,21 @@ export class Settings implements HasUnsavedChanges {
   private toast = inject(ToastService);
   private store = inject(SettingsService);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
+  private printing = inject(PrintingStore);
 
   currencies = CURRENCIES;
-  receiptPrinters = RECEIPT_PRINTERS;
-  kitchenPrinters = KITCHEN_PRINTERS;
-  paperSizes = PAPER_SIZES;
   paymentOptions = PAYMENT_OPTIONS;
   printToggles = PRINT_TOGGLES;
 
   saving = signal(false);
+
+  /** the printers list plus Save as PDF */
+  receiptPrinters = computed(() => [
+    ...this.printing.printers().map((p) => ({ id: p.id, label: p.name })),
+    PDF_PRINTER,
+  ]);
+  /** receipt printer as last saved; the Printers list won't delete it */
+  savedReceiptId = signal('');
 
   form = this.fb.group({
     shop: this.fb.group({
@@ -79,8 +87,8 @@ export class Settings implements HasUnsavedChanges {
     payments: this.fb.group({ cash: [true], card: [true], qr: [true] }, { validators: atLeastOne }),
     printer: this.fb.group({
       receipt: [''],
-      kitchen: [''],
-      paper: this.fb.control<PaperSize>('80mm'),
+      kitchen: [''], // no field any more: each station picks its printer; kept for ShopSettings
+      paper: this.fb.control<PaperSize>('80mm'), // follows the receipt printer's paper size
       copies: this.fb.control<number | null>(1, [
         Validators.required,
         Validators.min(1),
@@ -97,10 +105,18 @@ export class Settings implements HasUnsavedChanges {
   dirty = computed(() => (this.changes(), this.form.dirty));
 
   constructor() {
-    // no kitchen printer → nothing to auto-print
-    this.form.controls.printer.controls.kitchen.valueChanges
+    // receipt paper size comes from the chosen printer
+    this.form.controls.printer.controls.receipt.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((id) => this.syncKitchenToggle(id));
+      .subscribe((id) => this.syncPaper(id));
+
+    // no station with a printer → nothing to auto-print (changing it doesn't dirty the form)
+    effect(() => {
+      const c = this.form.controls.printer.controls.autoKitchen;
+      this.printing.stations().some((s) => this.printing.printer(s.printerId))
+        ? c.enable({ emitEvent: false })
+        : c.disable({ emitEvent: false });
+    });
 
     this.load();
   }
@@ -108,12 +124,14 @@ export class Settings implements HasUnsavedChanges {
   private load() {
     const s = this.store.settings();
     this.form.reset(s);
-    this.syncKitchenToggle(s.printer.kitchen);
+    this.syncPaper(s.printer.receipt);
+    this.savedReceiptId.set(s.printer.receipt);
   }
 
-  private syncKitchenToggle(kitchenId: string) {
-    const c = this.form.controls.printer.controls.autoKitchen;
-    kitchenId === 'none' ? c.disable({ emitEvent: false }) : c.enable({ emitEvent: false });
+  private syncPaper(receiptId: string) {
+    const size = this.printing.printer(receiptId)?.paperSize;
+    const paper = this.form.controls.printer.controls.paper;
+    if (size && paper.value !== size) paper.setValue(size); // setValue never marks dirty
   }
 
   // ---------- Field helpers ----------
@@ -167,7 +185,7 @@ export class Settings implements HasUnsavedChanges {
       const value = this.form.getRawValue() as ShopSettings; // valid, so no nulls left
       await this.store.save(value);
       this.form.reset(value); // now clean
-      this.syncKitchenToggle(value.printer.kitchen);
+      this.savedReceiptId.set(value.printer.receipt);
       this.toast.success('Settings saved', 'Your changes have been saved.');
     } catch {
       this.toast.error('Not saved', 'Something went wrong. Please try again.');
@@ -179,13 +197,6 @@ export class Settings implements HasUnsavedChanges {
   /** back to the last saved values (like the kit's Reset) */
   revert() {
     this.load();
-  }
-
-  testPrint() {
-    const id = this.form.controls.printer.controls.receipt.value;
-    const name = RECEIPT_PRINTERS.find((p) => p.id === id)?.label ?? 'the receipt printer';
-    // TODO: POST /api/printers/{id}/test
-    this.toast.info('Test page sent', `Check ${name} for the test page.`);
   }
 
   // ---------- Leaving with changes ----------

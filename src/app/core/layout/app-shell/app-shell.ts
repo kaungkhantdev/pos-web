@@ -100,7 +100,7 @@ export class AppShell {
 
   async logout() {
     const ok = await this.confirm.ask({
-      tone: 'warning',
+      tone: 'danger',
       title: 'Log out?',
       message: 'You will need to sign in again to use the POS.',
       confirmText: 'Log out',

@@ -1,0 +1,118 @@
+<section class="bg-white rounded-2xl overflow-hidden" aria-labelledby="printersTitle">
+  <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+    <div class="flex items-center gap-3">
+      <span class="w-8 h-8 rounded-xl bg-[#00c066]/10 text-[#00994f] flex items-center justify-center">
+        <i class="hgi-stroke hgi-printer" aria-hidden="true"></i>
+      </span>
+      <div>
+        <h2 id="printersTitle" class="font-semibold text-gray-900">Printers</h2>
+        <p class="text-xs text-gray-400 mt-0.5">Changes to printers save straight away.</p>
+      </div>
+    </div>
+    <button type="button" (click)="add()"
+            class="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+      <i class="hgi-stroke hgi-add-01 text-base" aria-hidden="true"></i> Add printer
+    </button>
+  </div>
+
+  <ul class="divide-y divide-gray-100 border-t border-gray-100">
+    @for (p of store.printers(); track p.id) {
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-printer>
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <span class="w-10 h-10 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center shrink-0">
+            <i class="hgi-stroke hgi-printer text-lg" aria-hidden="true"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-900 truncate">{{ p.name }}</p>
+            <p class="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
+              <i class="hgi-stroke {{ connection[p.connection].icon }} text-sm leading-none" aria-hidden="true"></i>{{ detail(p) }}
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 ml-auto">
+          <span class="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium {{ purpose[p.purpose].badge }}">
+            {{ purpose[p.purpose].label }}
+          </span>
+          <span class="w-16">
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium" [class]="p.online ? 'text-gray-600' : 'text-gray-400'">
+              <span class="w-2 h-2 rounded-full" [class]="p.online ? 'bg-[#00c066]' : 'bg-gray-300'"></span>
+              {{ p.online ? 'Online' : 'Offline' }}
+            </span>
+          </span>
+          <div class="flex items-center">
+            <button type="button" (click)="testPrint(p)" title="Print test page"
+                    [attr.aria-label]="'Print test page on ' + p.name"
+                    class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900 flex items-center justify-center transition-colors">
+              <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i>
+            </button>
+            <button type="button" (click)="edit(p)" title="Edit" [attr.aria-label]="'Edit ' + p.name"
+                    class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900 flex items-center justify-center transition-colors">
+              <i class="hgi-stroke hgi-edit-02 text-base" aria-hidden="true"></i>
+            </button>
+            <button type="button" (click)="remove(p)" title="Delete" [attr.aria-label]="'Delete ' + p.name"
+                    class="w-9 h-9 rounded-lg hover:bg-red-50 text-gray-500 hover:text-[#ef4444] flex items-center justify-center transition-colors">
+              <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </li>
+    } @empty {
+      <li class="px-5 py-8 text-center text-sm text-gray-400">No printers yet. Receipts can still be saved as PDF.</li>
+    }
+  </ul>
+</section>
+
+<app-modal [(open)]="formOpen" size="lg" icon="hgi-printer"
+           [title]="editing() ? 'Edit printer' : 'Add printer'">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @let f = form.controls;
+    <div class="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="sm:col-span-2">
+        <label for="prName" class="block text-sm font-medium text-gray-700 mb-2">Printer Name</label>
+        <input id="prName" type="text" formControlName="name" maxlength="60"
+               placeholder="e.g. EPSON TM-T88VI (Counter)" [class]="field(f.name)" [attr.aria-invalid]="invalid(f.name)" />
+        @if (invalid(f.name)) { <p class="text-xs text-red-600 mt-1.5">Enter a printer name.</p> }
+      </div>
+      <div>
+        <label for="prPurpose" class="block text-sm font-medium text-gray-700 mb-2">Used For</label>
+        <select id="prPurpose" formControlName="purpose" [class]="field(f.purpose)">
+          @for (o of purposes; track o.value) { <option [ngValue]="o.value">{{ o.option }}</option> }
+        </select>
+      </div>
+      <div>
+        <label for="prPaper" class="block text-sm font-medium text-gray-700 mb-2">Paper Size</label>
+        <select id="prPaper" formControlName="paperSize" [class]="field(f.paperSize)">
+          @for (o of paperSizes; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label for="prConn" class="block text-sm font-medium text-gray-700 mb-2">Connection</label>
+        <select id="prConn" formControlName="connection" [class]="field(f.connection)">
+          @for (o of connections; track o.value) { <option [ngValue]="o.value">{{ o.option }}</option> }
+        </select>
+      </div>
+      @if (isNetwork()) {
+        <div>
+          <label for="prIp" class="block text-sm font-medium text-gray-700 mb-2">IP Address</label>
+          <input id="prIp" type="text" inputmode="decimal" formControlName="ip" placeholder="192.168.1.40"
+                 [class]="field(f.ip)" [attr.aria-invalid]="invalid(f.ip)" />
+          @if (invalid(f.ip)) { <p class="text-xs text-red-600 mt-1.5">Use an address like 192.168.1.40.</p> }
+        </div>
+        <div>
+          <label for="prPort" class="block text-sm font-medium text-gray-700 mb-2">Port</label>
+          <input id="prPort" type="number" formControlName="port" min="1" max="65535" placeholder="9100"
+                 [class]="field(f.port)" [attr.aria-invalid]="invalid(f.port)" />
+          @if (invalid(f.port)) { <p class="text-xs text-red-600 mt-1.5">1 to 65535 (usually 9100).</p> }
+        </div>
+      }
+    </div>
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="formOpen.set(false)"
+              class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+      <button type="submit"
+              class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+        {{ editing() ? 'Save Changes' : 'Add Printer' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

@@ -1,0 +1,121 @@
+/* Order detail: right panel on desktop, full-screen sheet on phones */
+.od-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  visibility: hidden;
+  transition: visibility 0s 0.25s;
+}
+.od-wrap.open {
+  visibility: visible;
+  transition: none;
+}
+.od-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.od-wrap.open .od-backdrop {
+  opacity: 1;
+}
+.od-panel {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none;
+}
+.od-wrap.open .od-panel {
+  transform: none;
+}
+.od-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 20px 20px;
+}
+@media (min-width: 640px) {
+  .od-panel {
+    inset: 12px 12px 12px auto;
+    width: 480px;
+    border-radius: 1rem;
+    transform: translateX(calc(100% + 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .od-panel,
+  .od-backdrop {
+    transition: none;
+  }
+}
+
+.od-sec {
+  padding-top: 20px;
+}
+.od-sec + .od-sec {
+  margin-top: 20px;
+  border-top: 1px solid #f3f4f6;
+}
+.od-h {
+  font-size: 11px;
+  font-weight: 500;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Refund choices */
+.rf-seg {
+  display: flex;
+}
+.rf-seg span {
+  flex: 1;
+  height: 36px;
+  border-radius: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+}
+.rf-seg input:checked + span {
+  background: #fff;
+  color: #111827;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.rf-seg input:focus-visible + span,
+.rf-method:has(input:focus-visible) {
+  outline: 2px solid #00c066;
+  outline-offset: 2px;
+}
+.rf-method {
+  height: 64px;
+  border-radius: 0.75rem;
+  border: 2px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #6b7280;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+.rf-method:has(input:checked) {
+  border-color: #00c066;
+  background: rgba(0, 192, 102, 0.1);
+  color: #00994f;
+}

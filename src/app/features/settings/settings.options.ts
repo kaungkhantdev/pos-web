@@ -1,18 +1,5 @@
 import { Currency, PaperSize } from '../../core/settings/settings.model';
 
-// TODO: printers from GET /api/printers (what the print bridge can see)
-export const RECEIPT_PRINTERS = [
-  { id: 'epson-t88', label: 'EPSON TM-T88VI (Counter)' },
-  { id: 'star-tsp143', label: 'Star TSP143 (Front)' },
-  { id: 'pdf', label: 'Save as PDF' },
-];
-
-export const KITCHEN_PRINTERS = [
-  { id: 'epson-u220', label: 'EPSON TM-U220 (Kitchen)' },
-  { id: 'bar', label: 'Bar Printer' },
-  { id: 'none', label: 'None (use KDS only)' },
-];
-
 export const CURRENCIES: { value: Currency; label: string; symbol: string }[] = [
   { value: 'THB', label: 'THB (฿)', symbol: '฿' },
   { value: 'USD', label: 'USD ($)', symbol: '$' },
@@ -35,11 +22,11 @@ export const PRINT_TOGGLES = [
     key: 'autoKitchen',
     icon: 'hgi-fire',
     label: 'Auto-print kitchen ticket',
-    hint: 'Send a ticket to the kitchen printer on order confirm',
+    hint: "Print a ticket on each station's printer when an order is sent",
   },
   {
     key: 'autoReceipt',
-    icon: 'hgi-receipt-dollar',
+    icon: 'hgi-invoice-03',
     label: 'Auto-print receipt on payment',
     hint: 'Print a customer receipt when payment completes',
   },

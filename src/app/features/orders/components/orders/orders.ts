@@ -1,60 +1,62 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { OrderType } from '../../../../shared/enums/order-type';
-import { Modal } from '../../../../shared/components/modal/modal';
 import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { OrderTypeLabelPipe } from '../../../../shared/pipes/order-type-label.pipe';
-import { ToastService } from '../../../../core/notify/toast.service';
-import { ORDERS, STATUS_STYLE, TAX_PERCENT, TYPE_STYLE } from '../../data/orders.mock';
-import { Order, OrderStatus } from '../../data/order.model';
+import { CLOSED_STATUSES, ORDERS, STATUS_STYLE, TYPE_STYLE } from '../../data/orders.mock';
+import { orderTotal } from '../../data/order-money';
+import { Order } from '../../data/order.model';
+import { OrderDetail } from '../order-detail/order-detail';
 
 type Tab = 'all' | OrderType | 'completed';
 
 const PAGE_SIZE = 10;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 @Component({
   selector: 'app-orders',
-  imports: [DatePipe, RouterLink, HeaderTools, Modal, BahtPipe, OrderTypeLabelPipe],
+  imports: [
+    DatePipe,
+    NgTemplateOutlet,
+    RouterLink,
+    HeaderTools,
+    BahtPipe,
+    OrderTypeLabelPipe,
+    OrderDetail,
+  ],
   templateUrl: './orders.html',
   host: { class: 'block' },
 })
 export class Orders {
   private router = inject(Router);
-  private toast = inject(ToastService);
 
   statusStyle = STATUS_STYLE;
   typeStyle = TYPE_STYLE;
-  taxPercent = TAX_PERCENT;
-  /** the kit's switcher: Open is the starting state, so it is not a button */
-  statusSteps: OrderStatus[] = ['preparing', 'ready', 'served', 'paid'];
 
   orders = signal<Order[]>(ORDERS);
 
   // ---------- Money ----------
-  subtotal(o: Order) {
-    return o.lines.reduce((s, l) => s + l.price * l.qty, 0);
-  }
-  tax(o: Order) {
-    return round2((this.subtotal(o) * TAX_PERCENT) / 100);
-  }
+  /** prices include VAT, so this is what the customer pays */
   total(o: Order) {
-    return round2(this.subtotal(o) + this.tax(o));
+    return orderTotal(o);
   }
   itemCount(o: Order) {
     return o.lines.reduce((n, l) => n + l.qty, 0);
   }
 
-  /** "Table T1", "#A-231 · Walk-in", "#D-118 · Anong P." */
+  /** "Table T1", "Tables T3, T4", "#A-231 · Walk-in", "#D-118 · Anong Prasert" */
   where(o: Order) {
-    return o.type === 'dine_in' ? `Table ${o.table}` : `#${o.ref} · ${o.customer ?? 'Walk-in'}`;
+    if (o.type === 'dine_in') {
+      const t = o.tables ?? [];
+      return `${t.length > 1 ? 'Tables' : 'Table'} ${t.join(', ')}`;
+    }
+    return `#${o.ref} · ${o.customer?.name ?? 'Walk-in'}`;
   }
 
   // ---------- Stats ----------
   stats = computed(() => {
-    const open = this.orders().filter((o) => o.status !== 'paid');
+    const open = this.orders().filter((o) => !CLOSED_STATUSES.includes(o.status));
     const count = (t: OrderType) => open.filter((o) => o.type === t).length;
     return [
       {
@@ -85,14 +87,16 @@ export class Orders {
     const t = this.tab();
     const q = this.search().trim().toLowerCase().replace(/^#/, '');
     return this.orders()
-      .filter((o) => (t === 'all' ? true : t === 'completed' ? o.status === 'paid' : o.type === t))
+      .filter((o) =>
+        t === 'all' ? true : t === 'completed' ? CLOSED_STATUSES.includes(o.status) : o.type === t,
+      )
       .filter(
         (o) =>
           !q ||
           o.id.toLowerCase().includes(q) ||
-          (o.table ?? '').toLowerCase() === q ||
+          (o.tables ?? []).some((t) => t.toLowerCase() === q) ||
           (o.ref ?? '').toLowerCase().includes(q) ||
-          (o.customer ?? '').toLowerCase().includes(q),
+          (o.customer?.name ?? '').toLowerCase().includes(q),
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   });
@@ -121,25 +125,23 @@ export class Orders {
   detailOpen = signal(false);
   viewingId = signal<string | null>(null);
   viewing = computed(() => this.orders().find((o) => o.id === this.viewingId()) ?? null);
+  /** gets focus back when the panel closes */
+  private opener: HTMLElement | null = null;
 
-  view(o: Order) {
+  view(o: Order, opener?: HTMLElement) {
+    this.opener = opener ?? null;
     this.viewingId.set(o.id);
     this.detailOpen.set(true);
   }
 
-  setStatus(o: Order, status: OrderStatus) {
-    if (status === o.status) return;
-    if (status === 'paid') {
-      // payment must go through POS so the money is recorded
-      this.pay(o);
-      return;
-    }
-    // TODO: PATCH /api/orders/{id}/status
-    this.orders.update((list) => list.map((x) => (x.id === o.id ? { ...x, status } : x)));
-    this.toast.success(
-      'Status updated',
-      `#${o.id} is now ${STATUS_STYLE[status].label.toLowerCase()}.`,
-    );
+  /** a refund or void from the panel */
+  saveOrder(next: Order) {
+    this.orders.update((list) => list.map((x) => (x.id === next.id ? next : x)));
+  }
+
+  onDetailClosed() {
+    this.opener?.focus();
+    this.opener = null;
   }
 
   pay(o: Order) {

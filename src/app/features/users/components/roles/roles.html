@@ -1,0 +1,132 @@
+<div class="bg-white rounded-2xl overflow-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+    <p class="text-sm text-gray-500">Each role is a set of permissions. Staff get what their role allows.</p>
+    <button type="button" (click)="openCreate()"
+            class="inline-flex items-center gap-2 border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-semibold px-4 h-10 rounded-xl transition-colors">
+      <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add role
+    </button>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+          <th class="text-left font-medium px-5 py-3">Role</th>
+          <th class="text-left font-medium px-5 py-3">Description</th>
+          <th class="text-left font-medium px-5 py-3">Staff</th>
+          <th class="text-left font-medium px-5 py-3">Permissions</th>
+          <th class="text-right font-medium px-5 py-3">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        @for (r of store.roles(); track r.id) {
+          @let people = store.staffCount().get(r.id) ?? 0;
+          <tr class="hover:bg-gray-50" data-role-row>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ r.badge }}">{{ r.name }}</span>
+                @if (r.isSystem) {
+                  <span class="inline-flex items-center gap-1 bg-gray-100 text-gray-500 text-[11px] font-medium px-2 py-0.5 rounded-full">
+                    <i class="hgi-stroke hgi-square-lock-02 text-[11px] leading-none" aria-hidden="true"></i>System
+                  </span>
+                }
+              </div>
+            </td>
+            <td class="px-5 py-4 text-gray-600 min-w-[240px]">{{ r.description }}</td>
+            <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ people }} {{ people === 1 ? 'person' : 'people' }}</td>
+            <td class="px-5 py-4">
+              <div class="flex items-center gap-3 min-w-[150px]">
+                <div class="flex-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                  <div class="h-full rounded-full bg-[#00c066]" [style.width.%]="(r.permissionIds.length / permissions.length) * 100"></div>
+                </div>
+                <span class="text-xs text-gray-500 whitespace-nowrap">{{ r.permissionIds.length }} of {{ permissions.length }}</span>
+              </div>
+            </td>
+            <td class="px-5 py-4">
+              <div class="flex items-center justify-end gap-1">
+                <button type="button" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + r.name" title="Edit"
+                        class="w-8 h-8 rounded-lg text-gray-400 hover:text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center">
+                  <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
+                </button>
+                <button type="button" (click)="remove(r)" [disabled]="r.isSystem" [attr.aria-label]="'Delete ' + r.name"
+                        [title]="r.isSystem ? systemTip : 'Delete'"
+                        class="w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none">
+                  <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ===================== ROLE EDITOR ===================== -->
+<app-modal [(open)]="editorOpen" size="lg"
+           [title]="editing() ? 'Edit role' : 'Add role'" icon="hgi-user-shield-01">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @let f = form.controls;
+    <div class="px-6 py-5 space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="roleName" class="block text-sm font-medium text-gray-700 mb-2">Role name</label>
+          <input id="roleName" type="text" formControlName="name" placeholder="e.g. Shift Lead" maxlength="50"
+                 [attr.aria-invalid]="invalid(f.name)"
+                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors disabled:text-gray-500 disabled:cursor-not-allowed"
+                 [class]="invalid(f.name) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+          @if (invalid(f.name)) {
+            <p class="text-xs text-red-600 mt-1.5">
+              @if (f.name.hasError('duplicate')) { Another role already has this name. } @else { Enter a role name. }
+            </p>
+          } @else if (editing()?.isSystem) {
+            <p class="text-xs text-gray-400 mt-1.5" data-system-note>Built-in role names can't be changed.</p>
+          }
+        </div>
+        <div>
+          <label for="roleDesc" class="block text-sm font-medium text-gray-700 mb-2">Description</label>
+          <input id="roleDesc" type="text" formControlName="description" placeholder="What this role is for" maxlength="160"
+                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm transition-colors" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-sm font-medium text-gray-700">Permissions</p>
+          <p class="text-xs text-gray-500" data-perm-count>{{ pickedCount() }} of {{ permissions.length }} selected</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          @for (g of groups; track g.id) {
+            @let state = groupState(g.id);
+            <fieldset class="rounded-xl border border-gray-200 p-3" [attr.data-group]="g.id">
+              <div class="flex items-center justify-between gap-3 px-2 pb-1.5">
+                <legend class="text-sm font-semibold text-gray-900">{{ g.label }}</legend>
+                <label class="flex items-center gap-2 text-xs text-gray-500 cursor-pointer select-none">
+                  <input type="checkbox" class="w-3.5 h-3.5 accent-[#00c066]" data-group-all
+                         [checked]="state === 'all'" [indeterminate]="state === 'some'"
+                         (change)="toggleGroup(g.id)" [attr.aria-label]="'Select all ' + g.label" />
+                  Select all
+                </label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-2">
+                @for (p of g.items; track p.id) {
+                  <label class="flex items-center gap-2.5 rounded-lg px-2 h-9 cursor-pointer hover:bg-gray-50">
+                    <input type="checkbox" class="w-4 h-4 accent-[#00c066]" [value]="p.id"
+                           [checked]="picked().has(p.id)" (change)="toggle(p.id)" />
+                    <span class="text-sm text-gray-700">{{ p.label }}</span>
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="editorOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+      <button type="submit" class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+        {{ editing() ? 'Save Changes' : 'Create Role' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

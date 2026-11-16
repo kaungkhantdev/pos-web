@@ -4,7 +4,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 page-head">
     <div>
       <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">Ingredients</h1>
-      <p class="text-[15px] text-gray-500 mt-1">Track ingredient stock, movements and adjustments.</p>
+      <p class="text-[15px] text-gray-500 mt-1">Track stock for ingredients and bought-in items, with every movement and adjustment.</p>
     </div>
     <div class="flex items-center gap-2">
       <button type="button" (click)="openAdjust()"
@@ -29,16 +29,19 @@
           </span>
           <span>{{ s.label }}</span>
         </div>
-        <p class="text-[26px] leading-none font-semibold text-gray-900 mt-3">{{ s.value }}</p>
+        <div class="flex items-end justify-between gap-2 mt-3">
+          <p class="text-[26px] leading-none font-semibold text-gray-900">{{ s.value }}</p>
+          @if (s.hint) { <span class="text-xs text-gray-400">{{ s.hint }}</span> }
+        </div>
       </div>
     }
   </div>
 
   <!-- Tabs -->
-  <div class="flex items-center gap-1 mb-4 bg-white rounded-xl p-1 w-fit" role="tablist">
+  <div class="flex items-center gap-1 mb-4 bg-white rounded-xl p-1 w-fit max-w-full overflow-x-auto" role="tablist">
     @for (t of tabs; track t.key) {
       <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="tab.set(t.key)"
-              class="px-4 h-9 rounded-lg text-sm font-medium inline-flex items-center gap-2"
+              class="px-4 h-9 rounded-lg text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap"
               [class]="tab() === t.key ? 'bg-[#00c066] text-white' : 'text-gray-500 hover:bg-gray-50'">
         {{ t.label }}
         @if (t.key === 'lowstock' && lowStock().length) {
@@ -49,87 +52,182 @@
     }
   </div>
 
-  @if (tab() === 'movements') {
-    <!-- Movement history -->
-    <div class="bg-white rounded-2xl overflow-hidden" role="tabpanel">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-          <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-            <th class="text-left font-medium px-5 py-3">Ingredient</th>
-            <th class="text-left font-medium px-5 py-3">Type</th>
-            <th class="text-left font-medium px-5 py-3">Change</th>
-            <th class="text-left font-medium px-5 py-3">Balance</th>
-            <th class="text-left font-medium px-5 py-3">By</th>
-            <th class="text-right font-medium px-5 py-3">Date</th>
-          </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100">
-            @for (m of movements(); track m.id) {
-              @let ing = byId().get(m.ingredientId);
-              <tr class="hover:bg-gray-50">
-                <td class="px-5 py-4">
-                  <p class="font-semibold text-gray-900">{{ ing?.name ?? 'Unknown' }}</p>
-                  @if (m.note) { <p class="text-xs text-gray-400">{{ m.note }}</p> }
-                </td>
-                <td class="px-5 py-4">
-                  <span class="text-xs font-medium px-2.5 py-1 rounded-full {{ types[m.type].badge }}">{{ types[m.type].label }}</span>
-                </td>
-                <td class="px-5 py-4 font-medium" [class]="m.change > 0 ? 'text-green-600' : 'text-red-500'">
-                  {{ m.change > 0 ? '+' : '' }}{{ m.change }}
-                </td>
-                <td class="px-5 py-4 text-gray-600">{{ m.balance }} <span class="text-gray-400 text-xs">{{ ing?.unit }}</span></td>
-                <td class="px-5 py-4 text-gray-600">{{ m.by }}</td>
-                <td class="px-5 py-4 text-right text-gray-500 whitespace-nowrap">{{ m.at | date: 'dd MMM HH:mm' }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="6" class="px-5 py-12 text-center text-gray-400">No stock movements yet.</td></tr>
+  @switch (tab()) {
+    @case ('stock') {
+      <!-- Stock levels: ingredients or bought-in items -->
+      <div class="bg-white rounded-2xl overflow-hidden" role="tabpanel">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+          <div class="inline-flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Show stock for">
+            @for (k of kindOptions; track k.value) {
+              <button type="button" [attr.aria-pressed]="stockKind() === k.value" (click)="stockKind.set(k.value)"
+                      class="px-3 h-8 rounded-md text-sm font-medium transition-colors"
+                      [class]="stockKind() === k.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                {{ k.label }}
+              </button>
             }
-          </tbody>
-        </table>
+          </div>
+          <p class="text-xs text-gray-400">
+            {{ stockKind() === 'ingredient'
+              ? 'Made into menu items through recipes. Deducted when an order is paid.'
+              : 'Sold as they are, counted in pieces.' }}
+          </p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[720px]">
+            <thead>
+            <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+              <th class="text-left font-medium px-5 py-3">{{ stockKind() === 'ingredient' ? 'Ingredient' : 'Item' }}</th>
+              <th class="text-left font-medium px-5 py-3">SKU</th>
+              <th class="text-left font-medium px-5 py-3">{{ stockKind() === 'ingredient' ? 'Unit' : 'Category' }}</th>
+              <th class="text-left font-medium px-5 py-3">In Stock</th>
+              <th class="text-left font-medium px-5 py-3">Reorder Level</th>
+              <th class="text-left font-medium px-5 py-3">Status</th>
+              <th class="text-right font-medium px-5 py-3">Actions</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              @for (i of stockRows(); track itemKey(i)) {
+                @let st = statuses[stockStatus(i)];
+                <tr class="hover:bg-gray-50">
+                  <td class="px-5 py-4 font-semibold text-gray-900 whitespace-nowrap">{{ i.name }}</td>
+                  <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ i.sku }}</td>
+                  <td class="px-5 py-4 text-gray-600">{{ i.kind === 'ingredient' ? i.unit : i.category }}</td>
+                  <td class="px-5 py-4 text-gray-900 font-medium whitespace-nowrap">{{ i.onHand | number }} {{ i.unit }}</td>
+                  <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ i.reorderLevel | number }} {{ i.unit }}</td>
+                  <td class="px-5 py-4 whitespace-nowrap">
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full {{ st.badge }}">{{ st.label }}</span>
+                  </td>
+                  <td class="px-5 py-4">
+                    <div class="flex items-center justify-end gap-1">
+                      <button type="button" (click)="openStockIn(i)" [attr.aria-label]="'Stock in ' + i.name" title="Stock In"
+                              class="w-8 h-8 rounded-lg text-gray-400 hover:text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center">
+                        <i class="hgi-stroke hgi-download-04 text-lg" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" (click)="openAdjust(i)" [attr.aria-label]="'Adjust ' + i.name" title="Adjust"
+                              class="w-8 h-8 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 flex items-center justify-center">
+                        <i class="hgi-stroke hgi-exchange-01 text-lg" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="px-5 py-12 text-center text-gray-400">Nothing tracked yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-  } @else {
-    <!-- Low-stock ingredients -->
-    <div class="bg-white rounded-2xl overflow-hidden" role="tabpanel">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-          <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-            <th class="text-left font-medium px-5 py-3">Ingredient</th>
-            <th class="text-left font-medium px-5 py-3">SKU</th>
-            <th class="text-left font-medium px-5 py-3">Current</th>
-            <th class="text-left font-medium px-5 py-3">Reorder Level</th>
-            <th class="text-right font-medium px-5 py-3">Action</th>
-          </tr>
-          </thead>
-          <tbody class="divide-y divide-gray-100">
-            @for (i of lowStock(); track i.id) {
-              <tr class="hover:bg-gray-50">
-                <td class="px-5 py-4 font-semibold text-gray-900">{{ i.name }}</td>
-                <td class="px-5 py-4 text-gray-600">{{ i.sku }}</td>
-                <td class="px-5 py-4">
-                  <span class="text-xs font-medium px-2.5 py-1 rounded-full {{ levelClass(i) }}">
-                    {{ i.onHand <= 0 ? 'Out' : i.onHand }}
-                  </span>
-                </td>
-                <td class="px-5 py-4 text-gray-600">{{ i.reorderLevel }} <span class="text-gray-400 text-xs">{{ i.unit }}</span></td>
-                <td class="px-5 py-4 text-right">
-                  <button type="button" (click)="openStockIn(i)" class="text-sm font-medium text-[#00994f] hover:text-[#007a3f]">Restock</button>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="px-5 py-12 text-center text-gray-400">
-                  <i class="hgi-stroke hgi-checkmark-circle-02 text-2xl block mb-2 text-green-500" aria-hidden="true"></i>
-                  All ingredients are above their reorder level.
-                </td>
-              </tr>
+    }
+
+    @case ('movements') {
+      <!-- Movement history -->
+      <div class="bg-white rounded-2xl overflow-hidden" role="tabpanel">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+          <div class="inline-flex bg-gray-100 rounded-lg p-0.5" role="group" aria-label="Show movements for">
+            @for (f of movementFilters; track f.value) {
+              <button type="button" [attr.aria-pressed]="movementFilter() === f.value" (click)="movementFilter.set(f.value)"
+                      class="px-3 h-8 rounded-md text-sm font-medium transition-colors"
+                      [class]="movementFilter() === f.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+                {{ f.label }}
+              </button>
             }
-          </tbody>
-        </table>
+          </div>
+          <p class="text-xs text-gray-400">{{ filteredMovements().length }} movements</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[820px]">
+            <thead>
+            <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+              <th class="text-left font-medium px-5 py-3">Item</th>
+              <th class="text-left font-medium px-5 py-3">Type</th>
+              <th class="text-left font-medium px-5 py-3">Change</th>
+              <th class="text-left font-medium px-5 py-3">Balance</th>
+              <th class="text-left font-medium px-5 py-3">Reference</th>
+              <th class="text-left font-medium px-5 py-3">By</th>
+              <th class="text-right font-medium px-5 py-3">Date</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              @for (m of filteredMovements(); track m.id) {
+                @let it = movementItem(m);
+                <tr class="hover:bg-gray-50">
+                  <td class="px-5 py-4">
+                    <p class="font-semibold text-gray-900 whitespace-nowrap">{{ it?.name ?? 'Unknown' }}</p>
+                    <span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full {{ kinds[m.itemKind].badge }}">{{ kinds[m.itemKind].label }}</span>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ types[m.type].badge }}">{{ types[m.type].label }}</span>
+                  </td>
+                  <td class="px-5 py-4 font-medium whitespace-nowrap" [class]="m.change > 0 ? 'text-green-600' : 'text-red-500'">
+                    {{ m.change > 0 ? '+' : '' }}{{ m.change | number }} {{ it?.unit }}
+                  </td>
+                  <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ m.balance | number }} <span class="text-gray-400 text-xs">{{ it?.unit }}</span></td>
+                  <td class="px-5 py-4 whitespace-nowrap">
+                    @if (m.orderNo) {
+                      <span class="inline-flex items-center gap-1 text-[#00994f] font-medium">
+                        <i class="hgi-stroke hgi-invoice-03 text-sm" aria-hidden="true"></i>{{ m.orderNo }}
+                      </span>
+                    } @else {
+                      <span class="text-gray-500">{{ m.note ?? '—' }}</span>
+                    }
+                  </td>
+                  <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ m.by }}</td>
+                  <td class="px-5 py-4 text-right text-gray-500 whitespace-nowrap">{{ m.at | date: 'dd MMM HH:mm' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="px-5 py-12 text-center text-gray-400">No stock movements yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    }
+
+    @case ('lowstock') {
+      <!-- Low stock: ingredients and bought-in items -->
+      <div class="bg-white rounded-2xl overflow-hidden" role="tabpanel">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[640px]">
+            <thead>
+            <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+              <th class="text-left font-medium px-5 py-3">Item</th>
+              <th class="text-left font-medium px-5 py-3">SKU</th>
+              <th class="text-left font-medium px-5 py-3">Current</th>
+              <th class="text-left font-medium px-5 py-3">Reorder Level</th>
+              <th class="text-right font-medium px-5 py-3">Action</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              @for (i of lowStock(); track itemKey(i)) {
+                <tr class="hover:bg-gray-50">
+                  <td class="px-5 py-4">
+                    <p class="font-semibold text-gray-900 whitespace-nowrap">{{ i.name }}</p>
+                    <span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full {{ kinds[i.kind].badge }}">{{ kinds[i.kind].label }}</span>
+                  </td>
+                  <td class="px-5 py-4 text-gray-600">{{ i.sku }}</td>
+                  <td class="px-5 py-4">
+                    <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ levelClass(i) }}">
+                      {{ i.onHand <= 0 ? 'Out' : (i.onHand | number) + ' ' + i.unit }}
+                    </span>
+                  </td>
+                  <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ i.reorderLevel | number }} <span class="text-gray-400 text-xs">{{ i.unit }}</span></td>
+                  <td class="px-5 py-4 text-right">
+                    <button type="button" (click)="openStockIn(i)" class="text-sm font-medium text-[#00994f] hover:text-[#007a3f]">Restock</button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-5 py-12 text-center text-gray-400">
+                    <i class="hgi-stroke hgi-checkmark-circle-02 text-2xl block mb-2 text-green-500" aria-hidden="true"></i>
+                    Everything is above its reorder level.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
   }
 </div>
 
@@ -138,22 +236,31 @@
   <form [formGroup]="stockInForm" (ngSubmit)="saveStockIn()" novalidate>
     <div class="px-6 py-5 space-y-4">
       <div>
-        <label for="inIngredient" class="block text-sm font-medium text-gray-700 mb-2">Ingredient</label>
-        <select id="inIngredient" formControlName="ingredientId"
+        <label for="inItem" class="block text-sm font-medium text-gray-700 mb-2">Item</label>
+        <select id="inItem" formControlName="item"
                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-                [class]="invalid('stockInForm', 'ingredientId') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'">
-          <option [ngValue]="null" disabled>Select an ingredient</option>
-          @for (i of ingredients(); track i.id) {
-            <option [ngValue]="i.id">{{ i.name }} ({{ i.onHand }} {{ i.unit }})</option>
-          }
+                [class]="invalid('stockInForm', 'item') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'">
+          <option [ngValue]="null" disabled>Select an item</option>
+          <optgroup label="Ingredients">
+            @for (i of ingredientItems(); track i.id) { <option [ngValue]="itemKey(i)">{{ i.name }}</option> }
+          </optgroup>
+          <optgroup label="Bought-in items">
+            @for (i of productItems(); track i.id) { <option [ngValue]="itemKey(i)">{{ i.name }}</option> }
+          </optgroup>
         </select>
-        @if (invalid('stockInForm', 'ingredientId')) { <p class="text-xs text-red-600 mt-1.5">Choose an ingredient.</p> }
+        @if (invalid('stockInForm', 'item')) { <p class="text-xs text-red-600 mt-1.5">Choose an item.</p> }
+        @if (stockInItem(); as it) {
+          <p class="text-xs text-gray-500 mt-1.5">{{ kinds[it.kind].label }} · {{ it.onHand | number }} {{ it.unit }} in stock</p>
+        }
       </div>
       <div>
         <label for="inQty" class="block text-sm font-medium text-gray-700 mb-2">Quantity to add</label>
-        <input id="inQty" type="number" min="0" step="any" formControlName="quantity" placeholder="0"
-               class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-               [class]="invalid('stockInForm', 'quantity') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+        <div class="relative">
+          <input id="inQty" type="number" min="0" step="any" formControlName="quantity" placeholder="0"
+                 class="w-full h-10 pl-4 pr-12 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
+                 [class]="invalid('stockInForm', 'quantity') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+          <span class="absolute inset-y-0 right-4 flex items-center text-xs text-gray-400" data-unit>{{ stockInItem()?.unit }}</span>
+        </div>
         @if (invalid('stockInForm', 'quantity')) { <p class="text-xs text-red-600 mt-1.5">Enter a quantity above 0.</p> }
       </div>
       <div>
@@ -174,32 +281,37 @@
   <form [formGroup]="adjustForm" (ngSubmit)="saveAdjust()" novalidate>
     <div class="px-6 py-5 space-y-4">
       <div>
-        <label for="adjIngredient" class="block text-sm font-medium text-gray-700 mb-2">Ingredient</label>
-        <select id="adjIngredient" formControlName="ingredientId"
+        <label for="adjItem" class="block text-sm font-medium text-gray-700 mb-2">Item</label>
+        <select id="adjItem" formControlName="item"
                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-                [class]="invalid('adjustForm', 'ingredientId') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'">
-          <option [ngValue]="null" disabled>Select an ingredient</option>
-          @for (i of ingredients(); track i.id) {
-            <option [ngValue]="i.id">{{ i.name }}</option>
-          }
+                [class]="invalid('adjustForm', 'item') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'">
+          <option [ngValue]="null" disabled>Select an item</option>
+          <optgroup label="Ingredients">
+            @for (i of ingredientItems(); track i.id) { <option [ngValue]="itemKey(i)">{{ i.name }}</option> }
+          </optgroup>
+          <optgroup label="Bought-in items">
+            @for (i of productItems(); track i.id) { <option [ngValue]="itemKey(i)">{{ i.name }}</option> }
+          </optgroup>
         </select>
-        @if (invalid('adjustForm', 'ingredientId')) { <p class="text-xs text-red-600 mt-1.5">Choose an ingredient.</p> }
+        @if (invalid('adjustForm', 'item')) { <p class="text-xs text-red-600 mt-1.5">Choose an item.</p> }
       </div>
       <div>
         <label for="adjQty" class="block text-sm font-medium text-gray-700 mb-2">New counted quantity</label>
-        <input id="adjQty" type="number" min="0" step="any" formControlName="quantity" placeholder="0"
-               class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-               [class]="invalid('adjustForm', 'quantity') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+        <div class="relative">
+          <input id="adjQty" type="number" min="0" step="any" formControlName="quantity" placeholder="0"
+                 class="w-full h-10 pl-4 pr-12 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
+                 [class]="invalid('adjustForm', 'quantity') ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+          <span class="absolute inset-y-0 right-4 flex items-center text-xs text-gray-400" data-unit>{{ adjustItem()?.unit }}</span>
+        </div>
         @if (invalid('adjustForm', 'quantity')) { <p class="text-xs text-red-600 mt-1.5">Enter the counted quantity (0 or more).</p> }
 
         @let diff = adjustDiff();
-        @let selected = byId().get(adjustForm.controls.ingredientId.value ?? -1);
-        @if (selected) {
+        @if (adjustItem(); as selected) {
           <div class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5 mt-3 text-sm">
-            <span class="text-gray-500">On hand: <span class="font-medium text-gray-900">{{ selected.onHand }} {{ selected.unit }}</span></span>
+            <span class="text-gray-500">{{ kinds[selected.kind].label }} · on hand: <span class="font-medium text-gray-900">{{ selected.onHand | number }} {{ selected.unit }}</span></span>
             @if (diff !== null) {
               <span class="font-semibold" [class]="diff > 0 ? 'text-green-600' : diff < 0 ? 'text-red-500' : 'text-gray-400'">
-                {{ diff > 0 ? '+' : '' }}{{ diff }} {{ selected.unit }}
+                {{ diff > 0 ? '+' : '' }}{{ diff | number }} {{ selected.unit }}
               </span>
             }
           </div>

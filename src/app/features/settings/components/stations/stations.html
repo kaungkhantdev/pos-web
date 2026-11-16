@@ -1,0 +1,91 @@
+<section class="bg-white rounded-2xl overflow-hidden" aria-labelledby="stationsTitle">
+  <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+    <div class="flex items-center gap-3">
+      <span class="w-8 h-8 rounded-xl bg-[#00c066]/10 text-[#00994f] flex items-center justify-center">
+        <i class="hgi-stroke hgi-chef-hat" aria-hidden="true"></i>
+      </span>
+      <div>
+        <h2 id="stationsTitle" class="font-semibold text-gray-900">Stations</h2>
+        <p class="text-xs text-gray-400 mt-0.5">Where orders go when sent: each menu item belongs to one station.</p>
+      </div>
+    </div>
+    <button type="button" (click)="add()"
+            class="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+      <i class="hgi-stroke hgi-add-01 text-base" aria-hidden="true"></i> Add station
+    </button>
+  </div>
+
+  <ul class="divide-y divide-gray-100 border-t border-gray-100">
+    @for (s of store.stations(); track s.id) {
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-station>
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <span class="w-10 h-10 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center shrink-0">
+            <i class="hgi-stroke {{ s.type === 'bar' ? 'hgi-coffee-02' : 'hgi-chef-hat' }} text-lg" aria-hidden="true"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-900 truncate">{{ s.name }}</p>
+            <p class="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5" data-prints-to>
+              <i class="hgi-stroke {{ s.printerId ? 'hgi-printer' : 'hgi-computer' }} text-sm leading-none" aria-hidden="true"></i>{{ printsTo(s) }}
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 ml-auto">
+          <span class="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium {{ type[s.type].badge }}">
+            {{ type[s.type].label }}
+          </span>
+          <div class="flex items-center">
+            <button type="button" (click)="edit(s)" title="Edit" [attr.aria-label]="'Edit ' + s.name + ' station'"
+                    class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900 flex items-center justify-center transition-colors">
+              <i class="hgi-stroke hgi-edit-02 text-base" aria-hidden="true"></i>
+            </button>
+            <button type="button" (click)="remove(s)" title="Delete" [attr.aria-label]="'Delete ' + s.name + ' station'"
+                    class="w-9 h-9 rounded-lg hover:bg-red-50 text-gray-500 hover:text-[#ef4444] flex items-center justify-center transition-colors">
+              <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </li>
+    } @empty {
+      <li class="px-5 py-8 text-center text-sm text-gray-400">No stations yet. Add one so orders know where to go.</li>
+    }
+  </ul>
+</section>
+
+<app-modal [(open)]="formOpen" size="lg" icon="hgi-chef-hat"
+           [title]="editing() ? 'Edit station' : 'Add station'">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @let f = form.controls;
+    <div class="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="sm:col-span-2">
+        <label for="stName" class="block text-sm font-medium text-gray-700 mb-2">Station Name</label>
+        <input id="stName" type="text" formControlName="name" maxlength="40" placeholder="e.g. Kitchen"
+               [class]="field(f.name)" [attr.aria-invalid]="invalid(f.name)" />
+        @if (invalid(f.name)) { <p class="text-xs text-red-600 mt-1.5">Enter a station name.</p> }
+      </div>
+      <div>
+        <label for="stType" class="block text-sm font-medium text-gray-700 mb-2">Type</label>
+        <select id="stType" formControlName="type" [class]="field(f.type)">
+          @for (t of types; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
+        </select>
+      </div>
+      <div>
+        <label for="stPrinter" class="block text-sm font-medium text-gray-700 mb-2">Ticket Printer</label>
+        <select id="stPrinter" formControlName="printerId" [class]="field(f.printerId)">
+          <option [ngValue]="null">Display only (no printer)</option>
+          @for (p of store.printers(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+        </select>
+      </div>
+      <p class="sm:col-span-2 text-xs text-gray-400 -mt-1">
+        Tickets also show on the Kitchen display. Choose "Display only" if this station has no printer.
+      </p>
+    </div>
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="formOpen.set(false)"
+              class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+      <button type="submit"
+              class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+        {{ editing() ? 'Save Changes' : 'Add Station' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

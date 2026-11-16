@@ -40,8 +40,9 @@ export class AuthService {
   }
 
   login(req: LoginRequest, remember: boolean): Observable<Me> {
-    return this.http.post<ApiResponse<TokenPair>>(`${API_URL}/auth/login`, req).pipe(
+    return this.http.post<ApiResponse<TokenPair>>(`${this.api}/auth/login`, req).pipe(
       tap(({ data }) => this.setTokens(data, remember)),
+      tap(({ data }) => console.log(data)),
       switchMap(() => this.loadMe()),
       catchError((e) => {
         this.clear();
@@ -51,7 +52,7 @@ export class AuthService {
   }
 
   loadMe(): Observable<Me> {
-    return this.http.get<ApiResponse<Me>>(`${API_URL}/users/me`).pipe(
+    return this.http.get<ApiResponse<Me>>(`${this.api}/users/me`).pipe(
       map(({ data }) => data),
       tap((me) => this.user.set(me)),
     );
@@ -103,7 +104,7 @@ export class AuthService {
     this.clear();
 
     if (rt) {
-      this.http.post(`${API_URL}/auth/logout`, { refreshToken: rt }).subscribe({ error: () => {} });
+      this.http.post(`${this.api}/auth/logout`, { refreshToken: rt }).subscribe({ error: () => {} });
     }
 
     this.router.navigateByUrl('/auth/login');
