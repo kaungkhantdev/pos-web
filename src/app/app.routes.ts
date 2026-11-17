@@ -3,6 +3,7 @@ import { guestGuard } from './core/auth/guest.guard';
 import { AuthLayout } from './core/layout/auth-layout/auth-layout';
 import { AppShell } from './core/layout/app-shell/app-shell';
 import { authGuard } from './core/auth/auth.guard';
+import { StoreResolver } from './core/store/store.resolver';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -17,6 +18,7 @@ export const routes: Routes = [
     component: AppShell,
     canActivate: [authGuard],
     canActivateChild: [authGuard],
+    resolve: { store: StoreResolver },
     children: [
       {
         path: 'dashboard',
@@ -82,14 +84,14 @@ export const routes: Routes = [
           import('./features/users/user.routes').then((m) => m.userRoutes),
       },
       {
-        path: 'settings',
-        title: 'Settings',
+        path: 'store',
+        title: 'Store',
         loadChildren: () =>
-          import('./features/settings/setting.routes').then((m) => m.settingRoutes),
+          import('./features/store/store.routes').then((m) => m.storeRoutes),
       }
     ],
   },
 ];
 // children: [
-//   { path: 'settings',   title: 'Settings',        loadComponent: () => import('./features/settings/settings').then((m) => m.Settings) },
+//   { path: 'store',   title: 'Store',        loadComponent: () => import('./features/store/store').then((m) => m.Store) },
 // ],

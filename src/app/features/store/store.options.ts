@@ -1,4 +1,4 @@
-import { Currency, PaperSize } from '../../core/settings/settings.model';
+import { Currency, PaperSize } from '../../core/store/store.model';
 
 export const CURRENCIES: { value: Currency; label: string; symbol: string }[] = [
   { value: 'THB', label: 'THB (฿)', symbol: '฿' },

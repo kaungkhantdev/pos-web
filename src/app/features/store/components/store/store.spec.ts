@@ -1,12 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Settings } from './settings';
+import { Store } from './store';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { PrintingStore } from '../../data/printing.store';
 
-describe('Settings', () => {
-  let component: Settings;
-  let fixture: ComponentFixture<Settings>;
+describe('Store', () => {
+  let component: Store;
+  let fixture: ComponentFixture<Store>;
   let store: PrintingStore;
   let confirm: ConfirmService;
   let toast: ToastService;
@@ -34,10 +34,10 @@ describe('Settings', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Settings],
+      imports: [Store],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Settings);
+    fixture = TestBed.createComponent(Store);
     component = fixture.componentInstance;
     store = TestBed.inject(PrintingStore);
     confirm = TestBed.inject(ConfirmService);
@@ -142,7 +142,7 @@ describe('Settings', () => {
     expect(row.querySelector('[data-prints-to]')?.textContent).toContain('Display only');
   });
 
-  it("printer and station changes don't make the settings form dirty", async () => {
+  it("printer and station changes don't make the store form dirty", async () => {
     byLabel('Edit EPSON TM-U220 (Kitchen)').click();
     await stable();
     type('#prName', 'EPSON TM-U220 (Hot line)');
@@ -172,6 +172,6 @@ describe('Settings', () => {
     choose('#pReceipt', 'Star SM-L200 (Bar)');
     await stable();
     expect(component.form.controls.printer.controls.paper.value).toBe('58mm');
-    expect(component.hasUnsavedChanges()).toBe(true); // picking a printer is a settings change
+    expect(component.hasUnsavedChanges()).toBe(true); // picking a printer is a store change
   });
 });

@@ -3,9 +3,8 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { STATION_TYPES } from '../../data/printing.mock';
-import { Station, StationType } from '../../data/printing.model';
-import { PrintingStore } from '../../data/printing.store';
+import { Station, StationType } from '../../data/station.model';
+import { Printer } from '../../data/printing.model';
 
 @Component({
   selector: 'app-stations',
@@ -17,10 +16,9 @@ export class Stations {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
-  store = inject(PrintingStore);
 
-  types = STATION_TYPES;
-  type = Object.fromEntries(STATION_TYPES.map((t) => [t.value, t]));
+  stations = signal<Station[]>([]);
+  printers = signal<Printer[]>([]);
 
   formOpen = signal(false);
   editing = signal<Station | null>(null);
@@ -33,8 +31,7 @@ export class Stations {
 
   /** "Prints to …", or display only when it has no printer */
   printsTo(s: Station) {
-    const p = this.store.printer(s.printerId);
-    return p ? `Prints to ${p.name}` : 'Display only (no printer)';
+    return `Prints to Display only (no printer)`;
   }
 
   invalid(c: AbstractControl) {
@@ -68,12 +65,11 @@ export class Stations {
     }
     const v = this.form.getRawValue();
     const station: Station = {
-      id: this.editing()?.id ?? this.store.nextStationId(),
+      id: 1,
       name: v.name.trim(),
       type: v.type,
       printerId: v.printerId,
     };
-    this.store.saveStation(station);
     this.formOpen.set(false);
     this.toast.success('Station saved', `${station.name} station has been saved.`);
   }
@@ -86,7 +82,6 @@ export class Stations {
       confirmIcon: 'hgi-delete-02',
     });
     if (!ok) return;
-    this.store.removeStation(s.id);
     this.toast.success('Station deleted', `${s.name} has been removed.`);
   }
 }

@@ -16,4 +16,5 @@ export interface Me {
   name: string;
   username: string;
   status: 'active' | 'disabled';
+  storeId: number | null;
 }

@@ -15,7 +15,7 @@ import {
 //   POST /api/orders/{id}/refunds    { amount, method, reason, note, managerPin }
 //   POST /api/orders/{id}/void
 //   POST /api/receipts/{no}/reprint
-export const TAX_PERCENT = 7; // prices include VAT, as in Settings
+export const TAX_PERCENT = 7; // prices include VAT, as in Store
 
 export const STATUS_STYLE: Record<OrderStatus, { label: string; badge: string }> = {
   open: { label: 'Open', badge: 'bg-gray-100 text-gray-500' },
@@ -60,7 +60,7 @@ export const REFUND_REASONS = [
   'Other',
 ];
 
-export const RECEIPT_PRINTER = 'EPSON TM-T88VI (Counter)'; // TODO: from Settings → Printers
+export const RECEIPT_PRINTER = 'EPSON TM-T88VI (Counter)'; // TODO: from Store → Printers
 
 /** icons are the kit's own SVGs */
 export const TYPE_STYLE: Record<OrderType, { badge: string; paths: string[] }> = {

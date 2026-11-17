@@ -4,11 +4,9 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { PaperSize } from '../../../../core/settings/settings.model';
-import { PAPER_SIZES } from '../../settings.options';
-import { CONNECTIONS, PURPOSES } from '../../data/printing.mock';
+import { PaperSize } from '../../../../core/store/store.model';
+import { PAPER_SIZES } from '../../store.options';
 import { Printer, PrinterConnection, PrinterPurpose } from '../../data/printing.model';
-import { PrintingStore } from '../../data/printing.store';
 
 const IPV4 = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 
@@ -22,16 +20,13 @@ export class Printers {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
-  store = inject(PrintingStore);
+
+  printers = signal<Printer[]>([]);
 
   /** the saved receipt printer can't be deleted */
   receiptPrinterId = input('');
 
-  purposes = PURPOSES;
-  connections = CONNECTIONS;
   paperSizes = PAPER_SIZES;
-  purpose = Object.fromEntries(PURPOSES.map((p) => [p.value, p]));
-  connection = Object.fromEntries(CONNECTIONS.map((c) => [c.value, c]));
 
   formOpen = signal(false);
   editing = signal<Printer | null>(null);
@@ -67,10 +62,7 @@ export class Printers {
 
   /** "Network · 192.168.1.40:9100 · 80 mm" */
   detail(p: Printer) {
-    const parts = [this.connection[p.connection].label];
-    if (p.connection === 'network' && p.ip) parts.push(`${p.ip}:${p.port ?? 9100}`);
-    parts.push(p.paperSize.replace('mm', ' mm'));
-    return parts.join(' · ');
+    return '';
   }
 
   invalid(c: AbstractControl) {
@@ -123,7 +115,6 @@ export class Printers {
       online: current?.online ?? true,
       ...(net ? { ip: v.ip.trim(), port: v.port ?? 9100 } : {}),
     };
-    this.store.savePrinter(printer);
     this.formOpen.set(false);
     this.toast.success('Printer saved', `${printer.name} is ready to use.`);
   }
@@ -155,7 +146,6 @@ export class Printers {
       confirmIcon: 'hgi-delete-02',
     });
     if (!ok) return;
-    this.store.removePrinter(p.id);
     this.toast.success('Printer deleted', `${p.name} has been removed.`);
   }
 }

@@ -15,16 +15,25 @@ import {
   PAYMENT_OPTIONS,
   PRINT_TOGGLES,
   SAMPLE_LINES,
-} from '../../settings.options';
-import { PDF_PRINTER } from '../../data/printing.mock';
-import { PrintingStore } from '../../data/printing.store';
+} from '../../store.options';
 import { Printers } from '../printers/printers';
 import { Stations } from '../stations/stations';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { HasUnsavedChanges } from '../../../../core/guards/unsaved-changes.guard';
 import { ToastService } from '../../../../core/notify/toast.service';
-import { SettingsService } from '../../../../core/settings/settings.service';
-import { Currency, PaperSize, ShopSettings } from '../../../../core/settings/settings.model';
+import { StoreService } from '../../../../core/store/store.service';
+import { Currency, PaperSize } from '../../../../core/store/store.model';
+import {
+  LOCAL_DEFAULTS,
+  LocalSettings,
+  SettingsFormValue,
+  toForm,
+  toFormError,
+  toLocal,
+  toRequest,
+} from '../../data/store.form';
+import { firstValueFrom } from 'rxjs';
+import { applyFieldErrors } from '../../../../core/api/form-errors';
 
 const PHONE = /^0\d{1,2}-?\d{3}-?\d{3,4}$/;
 const TAX_ID = /^\d{13}$/; // Thai tax ID
@@ -35,20 +44,19 @@ const atLeastOne = (g: AbstractControl): ValidationErrors | null =>
   Object.values((g as FormGroup).controls).some((c) => c.value) ? null : { noneSelected: true };
 
 @Component({
-  selector: 'app-settings',
+  selector: 'app-store',
   imports: [ReactiveFormsModule, DecimalPipe, NgTemplateOutlet, HeaderTools, Printers, Stations],
-  templateUrl: './settings.html',
+  templateUrl: './store.html',
   host: {
     class: 'block',
     '(window:beforeunload)': 'onBeforeUnload($event)',
   },
 })
-export class Settings implements HasUnsavedChanges {
+export class Store implements HasUnsavedChanges {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
-  private store = inject(SettingsService);
+  private store = inject(StoreService);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
-  private printing = inject(PrintingStore);
 
   currencies = CURRENCIES;
   paymentOptions = PAYMENT_OPTIONS;
@@ -56,12 +64,9 @@ export class Settings implements HasUnsavedChanges {
 
   saving = signal(false);
 
-  /** the printers list plus Save as PDF */
-  receiptPrinters = computed(() => [
-    ...this.printing.printers().map((p) => ({ id: p.id, label: p.name })),
-    PDF_PRINTER,
-  ]);
-  /** receipt printer as last saved; the Printers list won't delete it */
+  private local = signal<LocalSettings>(LOCAL_DEFAULTS);
+
+
   savedReceiptId = signal('');
 
   form = this.fb.group({
@@ -100,7 +105,6 @@ export class Settings implements HasUnsavedChanges {
     }),
   });
 
-  /** re-runs computeds whenever the form changes */
   private changes = toSignal(this.form.valueChanges, { initialValue: null });
   dirty = computed(() => (this.changes(), this.form.dirty));
 
@@ -113,28 +117,22 @@ export class Settings implements HasUnsavedChanges {
     // no station with a printer → nothing to auto-print (changing it doesn't dirty the form)
     effect(() => {
       const c = this.form.controls.printer.controls.autoKitchen;
-      this.printing.stations().some((s) => this.printing.printer(s.printerId))
-        ? c.enable({ emitEvent: false })
-        : c.disable({ emitEvent: false });
     });
 
     this.load();
   }
 
   private load() {
-    const s = this.store.settings();
-    this.form.reset(s);
-    this.syncPaper(s.printer.receipt);
-    this.savedReceiptId.set(s.printer.receipt);
+    const v = toForm(this.store.store(), this.local());
+    this.form.reset(v);
+    this.syncPaper(v.printer.receipt);
+    this.savedReceiptId.set(v.printer.receipt);
   }
 
   private syncPaper(receiptId: string) {
-    const size = this.printing.printer(receiptId)?.paperSize;
     const paper = this.form.controls.printer.controls.paper;
-    if (size && paper.value !== size) paper.setValue(size); // setValue never marks dirty
   }
 
-  // ---------- Field helpers ----------
   invalid(c: AbstractControl) {
     return c.invalid && (c.touched || c.dirty);
   }
@@ -147,7 +145,6 @@ export class Settings implements HasUnsavedChanges {
     );
   }
 
-  // ---------- Receipt preview ----------
   preview = computed(() => {
     this.changes();
     const v = this.form.getRawValue();
@@ -170,41 +167,49 @@ export class Settings implements HasUnsavedChanges {
     };
   });
 
-  // ---------- Actions ----------
   async save() {
     if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      this.toast.error('Check the form', 'Some settings need fixing before they can be saved.');
-      this.host.nativeElement
-        .querySelector<HTMLElement>('input.ng-invalid, select.ng-invalid, textarea.ng-invalid')
-        ?.focus();
+      this.showInvalid();
       return;
     }
     this.saving.set(true);
+
     try {
-      const value = this.form.getRawValue() as ShopSettings; // valid, so no nulls left
-      await this.store.save(value);
-      this.form.reset(value); // now clean
+      const value = this.form.getRawValue() as SettingsFormValue;
+      const saved = await firstValueFrom(this.store.update(toRequest(value)));
+      this.local.set(toLocal(value));
+
+      this.form.reset(toForm(saved, this.local()));
       this.savedReceiptId.set(value.printer.receipt);
-      this.toast.success('Settings saved', 'Your changes have been saved.');
-    } catch {
-      this.toast.error('Not saved', 'Something went wrong. Please try again.');
+      this.toast.success('Store saved', 'Your changes have been saved.');
+    } catch (e) {
+      applyFieldErrors(this.form, toFormError(e));
+      if (this.form.invalid) this.showInvalid();
+      else this.toast.error('Not saved', 'Something went wrong. Please try again.');
     } finally {
       this.saving.set(false);
     }
   }
 
-  /** back to the last saved values (like the kit's Reset) */
   revert() {
     this.load();
   }
 
-  // ---------- Leaving with changes ----------
   hasUnsavedChanges() {
     return this.form.dirty;
   }
 
   onBeforeUnload(e: BeforeUnloadEvent) {
     if (this.form.dirty) e.preventDefault();
+  }
+
+  protected readonly console = console;
+
+  private showInvalid() {
+    this.form.markAllAsTouched();
+    this.toast.error('Check the form', 'Some store need fixing before they can be saved.');
+    this.host.nativeElement
+      .querySelector<HTMLElement>('input.ng-invalid, select.ng-invalid, textarea.ng-invalid')
+      ?.focus();
   }
 }

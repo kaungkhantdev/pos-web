@@ -17,6 +17,7 @@ import {
   throwError,
 } from 'rxjs';
 import { LoginRequest, Me, TokenPair } from './auth.models';
+import { StoreService } from '../store/store.service';
 
 /** 401/403 from refresh = the session is dead (bad token or account disabled). */
 const sessionIsDead = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 403);
@@ -27,6 +28,8 @@ export class AuthService {
   private api = inject(API_URL);
   private router = inject(Router);
   private storage = inject(TokenStorageService);
+
+  private store = inject(StoreService);
 
   // access token: memory readonly
   private readonly token = signal<string | null>(null);
@@ -126,6 +129,7 @@ export class AuthService {
   private clear(): void {
     this.token.set(null);
     this.user.set(null);
+    this.store.clear();
     this.storage.clear();
   }
 }

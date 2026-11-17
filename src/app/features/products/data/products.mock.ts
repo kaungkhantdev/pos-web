@@ -7,7 +7,7 @@ import { Modifier, Product, RecipeLine, StockLevel } from './product.model';
 //   categories from a shared CategoryService instead of the categories mock
 export const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ id: c.id, name: c.name }));
 
-// TODO: load from the stations API (GET /api/stations) once Settings saves them
+// TODO: load from the stations API (GET /api/stations) once Store saves them
 export const STATION_OPTIONS = [
   { id: 1, name: 'Kitchen', badge: 'bg-amber-50 text-amber-600' },
   { id: 2, name: 'Bar', badge: 'bg-sky-50 text-sky-600' },

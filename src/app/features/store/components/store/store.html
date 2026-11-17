@@ -3,7 +3,7 @@
   <!-- Header -->
   <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 page-head">
     <div>
-      <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">Settings</h1>
+      <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">Store</h1>
       <p class="text-[15px] text-gray-500 mt-1">Configure your shop, taxes, receipts and payments.</p>
     </div>
     <app-header-tools />
@@ -145,7 +145,7 @@
           <div>
             <label for="pReceipt" class="block text-sm font-medium text-gray-700 mb-2">Receipt Printer</label>
             <select id="pReceipt" formControlName="receipt" [class]="field(pr.receipt)">
-              @for (o of receiptPrinters(); track o.id) { <option [ngValue]="o.id">{{ o.label }}</option> }
+<!--              @for (o of receiptPrinters(); track o.id) { <option [ngValue]="o.id">{{ o.label }}</option> }-->
             </select>
           </div>
           <div>
@@ -186,12 +186,12 @@
       <button type="submit" [disabled]="!dirty() || saving()"
               class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
         @if (saving()) { <span class="auth-spinner" aria-hidden="true"></span> }
-        Save Settings
+        Save Store
       </button>
     </div>
   </form>
 
-  <!-- Printers and stations save straight away, so they sit outside the settings form -->
+  <!-- Printers and stations save straight away, so they sit outside the store form -->
   <div class="space-y-6 mt-6">
     <app-printers [receiptPrinterId]="savedReceiptId()" />
     <app-stations />

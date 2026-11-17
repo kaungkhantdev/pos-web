@@ -15,7 +15,7 @@ export const PERMISSION_GROUPS: { id: PermissionGroup; label: string }[] = [
   { id: 'customers', label: 'Customers' },
   { id: 'reports', label: 'Reports' },
   { id: 'staff', label: 'Staff' },
-  { id: 'settings', label: 'Settings' },
+  { id: 'store', label: 'Store' },
 ];
 
 export const PERMISSIONS: Permission[] = [
@@ -33,7 +33,7 @@ export const PERMISSIONS: Permission[] = [
   { id: 'reports.export', group: 'reports', label: 'Export reports' },
   { id: 'staff.manage', group: 'staff', label: 'Manage staff' },
   { id: 'staff.roles', group: 'staff', label: 'Manage roles' },
-  { id: 'settings.edit', group: 'settings', label: 'Edit settings' },
+  { id: 'store.edit', group: 'store', label: 'Edit store' },
 ];
 
 const ALL = PERMISSIONS.map((p) => p.id);
@@ -53,7 +53,7 @@ export const ROLES: Role[] = [
     description: 'Runs the shift: refunds, menu, stock and reports.',
     isSystem: true,
     badge: 'bg-violet-50 text-violet-600',
-    permissionIds: ALL.filter((p) => p !== 'staff.roles' && p !== 'settings.edit'),
+    permissionIds: ALL.filter((p) => p !== 'staff.roles' && p !== 'store.edit'),
   },
   {
     id: 3,

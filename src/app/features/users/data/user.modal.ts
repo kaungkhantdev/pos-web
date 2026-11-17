@@ -1,7 +1,7 @@
 // Mirrors the ERD: users, roles, permissions, role_permissions, user_roles, audit_logs
 
 export type PermissionGroup =
-  'orders' | 'menu' | 'inventory' | 'customers' | 'reports' | 'staff' | 'settings';
+  'orders' | 'menu' | 'inventory' | 'customers' | 'reports' | 'staff' | 'settings' | 'store';
 
 /** permissions.name is "resource.action", e.g. "orders.refund" */
 export interface Permission {

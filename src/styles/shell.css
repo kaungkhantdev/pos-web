@@ -30,7 +30,7 @@
   --rail-active: #26272c;
   width: 68px;
   flex-shrink: 0;
-  /* avatar, expand toggle, nav from the top, settings / logout, logo at the very bottom */
+  /* avatar, expand toggle, nav from the top, store / logout, logo at the very bottom */
   display: grid;
   grid-template-rows: auto auto 1fr auto auto;
   grid-template-columns: minmax(0, 1fr); /* don't grow to fit the hidden names */

@@ -43,9 +43,9 @@ export const MAIN_NAV: NavItem[] = [
   },
   { label: 'Ingredients', link: '/inventory', icon: 'hgi-package-search' },
   { label: 'Customers', link: '/customers', icon: 'hgi-user-multiple-02' },
-  { label: 'Staff', link: '/users', icon: 'hgi-user-settings-01' },
+  { label: 'Staff', link: '/users', icon: 'hgi-user-store-01' },
 ];
 
 export const BOTTOM_NAV: NavItem[] = [
-  { label: 'Settings', link: '/settings', icon: 'hgi-settings-02' },
+  { label: 'Store', link: '/store', icon: 'hgi-store-02' },
 ];

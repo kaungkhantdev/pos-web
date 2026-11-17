@@ -16,7 +16,7 @@
   </div>
 
   <ul class="divide-y divide-gray-100 border-t border-gray-100">
-    @for (s of store.stations(); track s.id) {
+    @for (s of stations(); track s.id) {
       <li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" data-station>
         <div class="flex items-center gap-3 flex-1 min-w-[220px]">
           <span class="w-10 h-10 rounded-xl bg-gray-100 text-gray-600 flex items-center justify-center shrink-0">
@@ -30,9 +30,9 @@
           </div>
         </div>
         <div class="flex items-center gap-3 ml-auto">
-          <span class="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium {{ type[s.type].badge }}">
-            {{ type[s.type].label }}
-          </span>
+<!--          <span class="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium {{ type[s.type].badge }}">-->
+<!--            {{ type[s.type].label }}-->
+<!--          </span>-->
           <div class="flex items-center">
             <button type="button" (click)="edit(s)" title="Edit" [attr.aria-label]="'Edit ' + s.name + ' station'"
                     class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900 flex items-center justify-center transition-colors">
@@ -64,15 +64,15 @@
       </div>
       <div>
         <label for="stType" class="block text-sm font-medium text-gray-700 mb-2">Type</label>
-        <select id="stType" formControlName="type" [class]="field(f.type)">
-          @for (t of types; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
-        </select>
+<!--        <select id="stType" formControlName="type" [class]="field(f.type)">-->
+<!--          @for (t of types; track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }-->
+<!--        </select>-->
       </div>
       <div>
         <label for="stPrinter" class="block text-sm font-medium text-gray-700 mb-2">Ticket Printer</label>
         <select id="stPrinter" formControlName="printerId" [class]="field(f.printerId)">
           <option [ngValue]="null">Display only (no printer)</option>
-          @for (p of store.printers(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+          @for (p of printers(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
         </select>
       </div>
       <p class="sm:col-span-2 text-xs text-gray-400 -mt-1">
