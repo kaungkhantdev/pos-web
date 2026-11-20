@@ -22,7 +22,7 @@ export function shortBaht(n: number) {
 
 @Component({
   selector: 'app-trend-chart',
-  template: './trend-chart.html',
+  templateUrl: './trend-chart.html',
 })
 export class TrendChart {
   labels = input.required<string[]>();

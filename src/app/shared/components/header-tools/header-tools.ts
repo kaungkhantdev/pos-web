@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 
 @Component({
   imports: [],
@@ -9,4 +9,6 @@ import { Component, signal } from '@angular/core';
 })
 export class HeaderTools {
   hasUnread = signal(true);
+  /** off on pages where the sidebar already shows who is signed in (POS) */
+  showUser = input(true);
 }

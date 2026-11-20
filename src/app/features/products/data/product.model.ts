@@ -1,6 +1,6 @@
 export interface RecipeLine {
   ingredientId: number;
-  qty: number; // in the ingredient's unit (g, ml, pcs)
+  qty: number; // in the inventory's unit (g, ml, pcs)
 }
 
 export interface Product {
@@ -14,6 +14,8 @@ export interface Product {
   /** true = bought-in item (bottled water, cake slice) counted in pcs; false = made from its recipe */
   trackStock: boolean;
   stock: number; // only used when trackStock is on; changed through stock movements, not edited here
+  /** bought-in items: what one piece costs (products.cost_price); null = not set, or made from its recipe */
+  costPrice: number | null;
   recipe: RecipeLine[]; // only used when trackStock is off
   available: boolean;
   modifierIds: number[];

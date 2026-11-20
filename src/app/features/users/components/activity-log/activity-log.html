@@ -2,27 +2,27 @@
   <!-- Filters -->
   <div class="flex flex-wrap items-center gap-2 p-4">
     <select aria-label="Filter by person" (change)="person.set($any($event.target).value)"
-            class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600">
+            class="ui-input ui-input--sm w-auto">
       <option value="" [selected]="!person()">Everyone</option>
       @for (p of people(); track p) { <option [value]="p" [selected]="person() === p">{{ p }}</option> }
     </select>
     <select aria-label="Filter by action" (change)="action.set($any($event.target).value)"
-            class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600">
+            class="ui-input ui-input--sm w-auto">
       <option value="" [selected]="!action()">All actions</option>
       @for (a of actionOptions; track a.value) { <option [value]="a.value" [selected]="action() === a.value">{{ a.label }}</option> }
     </select>
     <select aria-label="Filter by result" (change)="result.set($any($event.target).value)"
-            class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600">
+            class="ui-input ui-input--sm w-auto">
       <option value="" [selected]="!result()">Any result</option>
       <option value="ok" [selected]="result() === 'ok'">Success</option>
       <option value="fail" [selected]="result() === 'fail'">Failed</option>
     </select>
     <div class="flex items-center gap-2">
       <input type="date" aria-label="From date" [value]="from()" (change)="from.set($any($event.target).value)"
-             class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600" />
+             class="ui-input ui-input--sm w-auto" />
       <span class="text-gray-400 text-sm">to</span>
       <input type="date" aria-label="To date" [value]="to()" (change)="to.set($any($event.target).value)"
-             class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600" />
+             class="ui-input ui-input--sm w-auto" />
     </div>
     @if (hasFilters()) {
       <button type="button" (click)="clearFilters()" class="h-9 px-3 rounded-lg text-sm font-medium text-gray-500 hover:bg-gray-50">Clear</button>
@@ -115,7 +115,7 @@
       </dl>
     </div>
     <div class="flex justify-end p-5 border-t border-gray-100">
-      <button type="button" (click)="detailsOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Close</button>
+      <button type="button" (click)="detailsOpen.set(false)" class="ui-btn ui-btn--secondary">Close</button>
     </div>
   }
 </app-modal>

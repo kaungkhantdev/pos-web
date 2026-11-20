@@ -1,13 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   DAILY_TREND,
   INGREDIENT_USAGE,
   LAYOUT,
   MONTHLY_TREND,
-  OTHER_COSTS,
   PERIODS,
   PRODUCTS,
+  PROFIT,
+  PROFIT_ITEMS,
+  PROFIT_ORDERS,
   Period,
   REPORT_TYPES,
   ReportType,
@@ -20,6 +23,16 @@ import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
 
 const DAY = 86_400_000;
+
+/** margins under this are shown in amber in the profit tables */
+export const LOW_MARGIN = 60;
+
+/** pill colour for a margin, by the rounded number shown (so 59.9% and 60.2% both read "60%" alike) */
+export function marginTone(margin: number) {
+  const m = Math.round(margin);
+  if (m < 0) return 'bg-red-50 text-red-600';
+  return m < LOW_MARGIN ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700';
+}
 const TONES = [
   'bg-[#00c066]/10 text-[#00994f]',
   'bg-blue-50 text-blue-500',
@@ -68,7 +81,7 @@ function periodRange(p: Period, now = new Date()) {
 
 @Component({
   selector: 'app-reports',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, HeaderTools, TrendChart, BahtPipe],
+  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink, HeaderTools, TrendChart, BahtPipe],
   templateUrl: './reports.html',
   host: { class: 'block' },
 })
@@ -97,7 +110,7 @@ export class Reports {
     const s = SUMMARY[this.period()];
     return {
       ...s,
-      net: this.profit().net,
+      profit: this.profit().profit,
       margin: this.profit().margin,
       avg: s.gross / s.orders,
       perDay: s.orders / this.days(),
@@ -137,23 +150,63 @@ export class Reports {
   });
 
   // ---------- Profit ----------
+  // Gross profit = net sales (after discounts, excluding VAT) − cost of goods (orders.total_cost).
   profit = computed(() => {
     const k = this.scale();
-    const gross = SUMMARY[this.period()].gross;
-    const pct = (n: number) => (gross ? (n / gross) * 100 : 0);
-    const costs = [
-      { label: 'Ingredient cost', amount: this.ingredients().total, color: 'bg-[#4dd494]' },
-      ...OTHER_COSTS.map((c) => ({ ...c, amount: Math.round(c.amount * k) })),
-    ];
-    const net = gross - costs.reduce((s, c) => s + c.amount, 0);
+    const r = (n: number) => Math.round(n * k);
+    const gross = r(PROFIT.grossSales);
+    const discounts = r(PROFIT.discounts);
+    const tax = r(PROFIT.taxIncluded);
+    const cost = r(PROFIT.cost);
+    const net = gross - discounts - tax;
+    const profit = net - cost;
+    const share = (n: number) => (gross ? (n / gross) * 100 : 0);
     return {
       gross,
       net,
-      margin: pct(net),
-      netShare: Math.max(pct(net), 0),
-      costs: costs.map((c) => ({ ...c, share: pct(c.amount) })),
+      cost,
+      profit,
+      margin: net ? (profit / net) * 100 : 0,
+      costRate: net ? (cost / net) * 100 : 0,
+      orders: r(PROFIT.orders),
+      uncosted: Math.round(PROFIT.uncostedOrders * k),
+      profitShare: Math.max(share(profit), 0),
+      /** what comes off gross sales, in bar order */
+      parts: [
+        { label: 'Discounts', amount: discounts, color: 'bg-amber-400', note: '' },
+        { label: 'VAT', amount: tax, color: 'bg-gray-300', note: 'Included in your prices, paid to the Revenue Department' },
+      ].map((p) => ({ ...p, share: share(p.amount) })),
+      costShare: share(cost),
     };
   });
+
+  /** daily gross profit, from the sales trend at this period's margin on gross sales */
+  profitTrend = computed(() => {
+    const p = this.profit();
+    const ratio = p.gross ? p.profit / p.gross : 0;
+    return { labels: DAILY_TREND.labels, values: DAILY_TREND.values.map((v) => Math.round(v * ratio)) };
+  });
+
+  profitItems = computed(() => {
+    const k = this.scale();
+    return PROFIT_ITEMS.map((i) => {
+      const netSales = Math.round(i.netSales * k);
+      const cost = Math.round(i.cost * k);
+      const profit = netSales - cost;
+      return { name: i.name, sold: Math.round(i.sold * k), netSales, cost, profit, margin: netSales ? (profit / netSales) * 100 : 0 };
+    }).sort((a, b) => b.profit - a.profit);
+  });
+
+  orderSort = signal<'newest' | 'lowest'>('newest');
+  profitOrders = computed(() => {
+    const rows = PROFIT_ORDERS.map((o) => {
+      const profit = Math.round((o.netSales - o.cost) * 100) / 100;
+      return { ...o, profit, margin: o.netSales ? (profit / o.netSales) * 100 : null };
+    });
+    return this.orderSort() === 'lowest' ? [...rows].sort((a, b) => a.profit - b.profit) : rows;
+  });
+  marginTone = marginTone;
+  lowMargin = LOW_MARGIN;
 
   // ---------- Helpers ----------
   tone(i: number) {
@@ -221,8 +274,13 @@ export class Reports {
         return [
           ['Line', 'Amount (THB)'],
           ['Gross sales', p.gross],
-          ...p.costs.map((c) => [c.label, -c.amount]),
-          ['Net profit', p.net],
+          ...p.parts.map((c) => [c.label, -c.amount]),
+          ['Net sales', p.net],
+          ['Cost of goods', -p.cost],
+          ['Gross profit', p.profit],
+          [],
+          ['Item', 'Sold', 'Net sales (THB)', 'Cost (THB)', 'Profit (THB)', 'Margin (%)'],
+          ...this.profitItems().map((i) => [i.name, i.sold, i.netSales, i.cost, i.profit, i.margin.toFixed(1)]),
         ];
       }
     }

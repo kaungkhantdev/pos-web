@@ -247,6 +247,26 @@ select,
   color: #374151;
 }
 
+.app-toast-action {
+  margin-top: 6px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-text);
+  cursor: pointer;
+}
+
+.app-toast-action:hover {
+  color: var(--brand-text-strong);
+  text-decoration: underline;
+}
+
+.app-toast-action:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .app-toast-out {
   opacity: 0;
   transform: translateX(12px);
@@ -320,32 +340,8 @@ select,
   margin-top: 20px;
 }
 
-.cf-btn {
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  transition: background-color 0.15s;
-}
+/* Buttons live in styles/ui.css (.ui-btn) */
 
-.cf-btn i { font-size: 16px; }
-
-.cf-btn-soft { background: var(--app-soft); color: #374151; font-weight: 500; }
-.cf-btn-soft:hover { background: #e9eaec; }
-.cf-btn-danger { background: #ef4444; }
-.cf-btn-danger:hover { background: #dc2626; }
-.cf-btn-warning { background: #f59e0b; }
-.cf-btn-warning:hover { background: #d97706; }
-.cf-btn-primary { background: var(--green-ui); }
-.cf-btn-primary:hover { background: var(--green-ui-hover); }
-
-.cf-btn:focus-visible,
 .app-toast-close:focus-visible {
   outline: 2px solid var(--green-ui);
   outline-offset: 2px;

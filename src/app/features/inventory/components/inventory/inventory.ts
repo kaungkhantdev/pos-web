@@ -1,14 +1,18 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
+import { ConfirmService } from '../../../../core/notify/confirm.service';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { InventoryService } from '../../data/inventory.service';
 import {
   ADJUST_REASONS,
   BOUGHT_IN,
-  INGREDIENTS,
   ITEM_KINDS,
   MOVEMENT_TYPES,
   MOVEMENTS,
@@ -23,6 +27,7 @@ import {
   MovementType,
   StockItem,
   StockStatus,
+  StockUnit,
 } from '../../data/inventory.modal';
 
 type Tab = 'stock' | 'movements' | 'lowstock';
@@ -36,18 +41,78 @@ export function stockStatus(i: { onHand: number; reorderLevel: number }): StockS
   return i.onHand <= i.reorderLevel ? 'low' : 'ok';
 }
 
-const fromIngredient = (i: Ingredient): StockItem => ({ kind: 'ingredient', ...i });
-const fromBoughtIn = (p: BoughtInItem): StockItem => ({ kind: 'product', unit: 'pcs', ...p });
+const fromIngredient = (i: Ingredient): StockItem => ({ kind: 'ingredient', ...i, cost: i.costPerUnit });
+const fromBoughtIn = (p: BoughtInItem): StockItem => ({ kind: 'product', unit: 'pcs', ...p, cost: p.costPrice });
+
+/** unit costs can be small (฿0.12 per g), so up to 4 decimals */
+export const baht = (n: number, maxDecimals = 4) =>
+  '฿' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals });
+const perUnit = (unit: StockUnit) => (unit === 'pcs' ? ' per piece' : ` per ${unit}`);
+const BULK: Partial<Record<StockUnit, string>> = { g: 'kg', ml: 'L' };
+
+export interface StockInCost {
+  text: string;
+  /** the price looks like a typo (less than half or over twice the current cost) */
+  warn: boolean;
+  /** price paid per unit on this delivery */
+  unitCost?: number;
+  /** running average once this delivery is in */
+  newCost?: number;
+}
+
+/** what a Stock In with a price does to the item's cost per unit */
+export function stockInCost(item: StockItem | undefined, qty: number | null, paid: number | null): StockInCost | null {
+  if (!item) return null;
+  const per = perUnit(item.unit);
+  const now = item.cost ?? 0;
+  if (paid == null) {
+    return {
+      warn: false,
+      text: now > 0
+        ? `Leave empty to keep the current cost of ${baht(now)}${per}.`
+        : 'Add what you paid so recipe costs and profit stay right.',
+    };
+  }
+  if (!qty || qty <= 0) return { warn: false, text: `Enter the quantity to work out the cost${per}.` };
+
+  // 4 decimals, like ingredients.cost_per_unit and stock_movements.unit_cost
+  const round4 = (n: number) => Math.round(n * 10000) / 10000;
+  const unitCost = round4(paid / qty);
+  const onHand = Math.max(0, item.onHand);
+  // stock already on hand keeps its old cost, the new delivery adds its own
+  const newCost = round4(onHand > 0 && now > 0 ? (onHand * now + qty * (paid / qty)) / (onHand + qty) : paid / qty);
+  if (now > 0 && (unitCost > now * 2 || unitCost < now / 2)) {
+    return {
+      warn: true,
+      unitCost,
+      newCost,
+      text: `${baht(unitCost)}${per} is ${unitCost > now ? 'far more' : 'far less'} than the usual ${baht(now)}. ` +
+        `Check the quantity is in ${item.unit} and the total is for this delivery only.`,
+    };
+  }
+  return {
+    warn: false,
+    unitCost,
+    newCost,
+    text: `${baht(unitCost)}${per} on this delivery. ` +
+      (now > 0 && onHand > 0
+        ? `Average cost becomes ${baht(newCost)}${per} (now ${baht(now)}).`
+        : `Cost becomes ${baht(newCost)}${per}.`),
+  };
+}
 
 @Component({
   selector: 'app-inventory',
-  imports: [ReactiveFormsModule, DatePipe, DecimalPipe, HeaderTools, Modal],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, DecimalPipe, HeaderTools, Modal],
+  styleUrl: './inventory.css',
   templateUrl: './inventory.html',
   host: { class: 'block' },
 })
-export class Inventory {
+export class Inventory implements OnInit {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
+  private confirm = inject(ConfirmService);
+  private inventory = inject(InventoryService);
 
   private userName = 'Somchai K.'; // TODO: from AuthService
 
@@ -57,8 +122,10 @@ export class Inventory {
   reasons = ADJUST_REASONS;
   stockStatus = stockStatus;
   itemKey = itemKey;
+  baht = baht;
+  abs = Math.abs;
 
-  ingredients = signal<Ingredient[]>(INGREDIENTS);
+  ingredients = this.inventory.ingredients;
   boughtIn = signal<BoughtInItem[]>(BOUGHT_IN);
   movements = signal<Movement[]>(MOVEMENTS);
 
@@ -82,6 +149,12 @@ export class Inventory {
     { value: 'ingredient', label: 'Ingredients' },
     { value: 'product', label: 'Bought-in items' },
   ];
+
+  ngOnInit() {
+    this.inventory.load().subscribe({
+      error: (e) => this.toast.error("Couldn't load ingredients", errorMessage(e)),
+    });
+  }
 
   // ---------- Derived ----------
   ingredientItems = computed(() => this.ingredients().map(fromIngredient));
@@ -123,11 +196,97 @@ export class Inventory {
     return this.byKey().get(itemKey({ kind: m.itemKind, id: m.itemId }));
   }
 
-  /** red when empty or at 20% of reorder level or less, amber otherwise */
+  /** same colours as the Status column: red when out, amber when low */
   levelClass(i: StockItem) {
-    return i.onHand <= 0 || i.onHand / i.reorderLevel <= 0.2
-      ? 'bg-red-50 text-red-500'
-      : 'bg-amber-50 text-amber-600';
+    return this.statuses[stockStatus(i)].badge;
+  }
+
+  // ---------- Add / edit ingredient ----------
+  units: StockUnit[] = ['g', 'ml', 'pcs'];
+  ingredientOpen = signal(false);
+  editingIngredient = signal<Ingredient | null>(null);
+  savingIngredient = signal(false);
+  ingredientForm = this.fb.group({
+    name: ['', [Validators.required, Validators.maxLength(255)]],
+    sku: ['', [Validators.required, Validators.maxLength(255)]],
+    unit: this.fb.control<StockUnit>('g', Validators.required),
+    reorderLevel: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    costPerUnit: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    /** create only: saved as a stock_in movement, not editable afterwards */
+    openingStock: this.fb.control<number | null>(null, [Validators.min(0), Validators.pattern(/^\d+$/)]),
+  });
+  private ingredientValue = toSignal(this.ingredientForm.valueChanges, {
+    initialValue: this.ingredientForm.getRawValue(),
+  });
+
+  /** under Cost per Unit: an example while empty, the bulk price once typed (catches 120 vs 0.12) */
+  costHint = computed(() => {
+    const { unit = 'g', costPerUnit } = this.ingredientValue();
+    const bulk = BULK[unit];
+    if (costPerUnit == null) {
+      return bulk ? `What you pay for 1 ${unit}. E.g. a 1 ${bulk} pack for ฿120 is 0.12.` : 'What you pay for one piece.';
+    }
+    return (bulk ? `= ${baht(costPerUnit * 1000, 2)} per ${bulk}. ` : '') +
+      'Used for recipe cost and profit. Stock In with a price keeps it up to date.';
+  });
+
+  addIngredient() {
+    this.editingIngredient.set(null);
+    this.ingredientForm.reset();
+    this.ingredientForm.controls.openingStock.enable();
+    this.ingredientOpen.set(true);
+  }
+
+  editIngredient(item: StockItem) {
+    const i = this.ingredients().find((x) => x.id === item.id);
+    if (!i) return;
+    this.editingIngredient.set(i);
+    this.ingredientForm.reset({
+      name: i.name,
+      sku: i.sku,
+      unit: i.unit,
+      reorderLevel: i.reorderLevel,
+      costPerUnit: i.costPerUnit,
+      openingStock: null,
+    });
+    this.ingredientForm.controls.openingStock.disable();
+    this.ingredientOpen.set(true);
+  }
+
+  saveIngredient() {
+    if (this.ingredientForm.invalid) {
+      this.ingredientForm.markAllAsTouched();
+      return;
+    }
+    const { name, sku, unit, reorderLevel, costPerUnit, openingStock } = this.ingredientForm.getRawValue();
+    const details = { name: name.trim(), sku: sku.trim(), unit, reorderLevel: reorderLevel!, costPerUnit: costPerUnit! };
+    const editing = this.editingIngredient();
+    const request = editing
+      ? this.inventory.update(editing.id, details)
+      : this.inventory.create({ ...details, openingStock });
+
+    this.savingIngredient.set(true);
+    request.pipe(finalize(() => this.savingIngredient.set(false))).subscribe({
+      next: (i) => {
+        this.toast.success(editing ? 'Ingredient updated' : 'Ingredient added', i.name);
+        this.ingredientOpen.set(false);
+      },
+      error: (e) => this.toast.error('Ingredient not saved', errorMessage(e)),
+    });
+  }
+
+  async removeIngredient(item: StockItem) {
+    const ok = await this.confirm.ask({
+      title: 'Delete ingredient?',
+      message: `Remove ${item.name}? Ingredients used in a recipe or modifier, or with stock history, can't be deleted.`,
+      confirmText: 'Delete',
+      confirmIcon: 'hgi-delete-02',
+    });
+    if (!ok) return;
+    this.inventory.delete(item.id).subscribe({
+      next: () => this.toast.success('Ingredient deleted', `${item.name} has been removed.`),
+      error: (e) => this.toast.error('Ingredient not deleted', errorMessage(e)),
+    });
   }
 
   // ---------- Stock in ----------
@@ -135,15 +294,24 @@ export class Inventory {
   stockInForm = this.fb.group({
     item: this.fb.control<string | null>(null, Validators.required),
     quantity: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    /** optional: the bill total, sets stock_movements.unit_cost and the new average cost */
+    paid: this.fb.control<number | null>(null, Validators.min(0)),
     note: ['', Validators.maxLength(120)],
+  });
+  private stockInValue = toSignal(this.stockInForm.valueChanges, {
+    initialValue: this.stockInForm.getRawValue(),
   });
   private stockInItemKey = toSignal(this.stockInForm.controls.item.valueChanges, {
     initialValue: null,
   });
   stockInItem = computed(() => this.byKey().get(this.stockInItemKey() ?? ''));
+  stockInCost = computed(() => {
+    const { quantity, paid } = this.stockInValue();
+    return stockInCost(this.stockInItem(), quantity ?? null, paid ?? null);
+  });
 
   openStockIn(item?: StockItem) {
-    this.stockInForm.reset({ item: item ? itemKey(item) : null, quantity: null, note: '' });
+    this.stockInForm.reset({ item: item ? itemKey(item) : null, quantity: null, paid: null, note: '' });
     this.stockInOpen.set(true);
   }
 
@@ -153,10 +321,20 @@ export class Inventory {
       return;
     }
     const { item, quantity, note } = this.stockInForm.getRawValue();
-    // TODO: POST /api/stock-movements/stock-in
-    this.record(item!, 'stock_in', quantity!, note.trim());
+    const target = this.byKey().get(item!);
+    // worked out before the balance changes: the average weighs the old stock at its old cost
+    const { unitCost, newCost } = this.stockInCost() ?? {};
+    // TODO: POST /api/stock-movements/stock-in with unitCost; the API keeps the average cost
+    this.record(item!, 'stock_in', quantity!, note.trim(), unitCost);
+    if (target && newCost != null) {
+      if (target.kind === 'ingredient') this.inventory.setCost(target.id, newCost);
+      else this.boughtIn.update((l) => l.map((p) => (p.id === target.id ? { ...p, costPrice: newCost } : p)));
+    }
     this.stockInOpen.set(false);
-    this.toast.success('Stock added', 'Inventory levels have been updated.');
+    this.toast.success(
+      'Stock added',
+      newCost != null ? `Stock and cost updated: ${baht(newCost)} per ${target!.unit}.` : 'Inventory levels have been updated.',
+    );
   }
 
   // ---------- Adjust ----------
@@ -206,14 +384,15 @@ export class Inventory {
   }
 
   // ---------- Shared ----------
-  private record(key: string, type: MovementType, change: number, note: string) {
+  private record(key: string, type: MovementType, change: number, note: string, unitCost?: number) {
     const item = this.byKey().get(key);
     if (!item) return;
     const balance = item.onHand + change;
     const setQty = <T extends { id: number; onHand: number }>(list: T[]) =>
       list.map((i) => (i.id === item.id ? { ...i, onHand: balance } : i));
 
-    if (item.kind === 'ingredient') this.ingredients.update(setQty);
+    // TODO: ingredients get their balance from the stock-movement API once it exists
+    if (item.kind === 'ingredient') this.inventory.setOnHand(item.id, balance);
     else this.boughtIn.update(setQty);
 
     this.movements.update((list) => [
@@ -227,12 +406,13 @@ export class Inventory {
         by: this.userName,
         at: new Date().toISOString(),
         note: note || undefined,
+        unitCost,
       },
       ...list,
     ]);
   }
 
-  invalid(form: 'stockInForm' | 'adjustForm', name: string) {
+  invalid(form: 'stockInForm' | 'adjustForm' | 'ingredientForm', name: string) {
     const c = (this[form] as FormGroup).get(name);
     return !!c && c.invalid && c.touched;
   }

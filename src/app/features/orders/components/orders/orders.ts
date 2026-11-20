@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { OrderType } from '../../../../shared/enums/order-type';
 import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
@@ -142,6 +142,13 @@ export class Orders {
   onDetailClosed() {
     this.opener?.focus();
     this.opener = null;
+  }
+
+  constructor() {
+    // /orders?view=ORD-1042 opens that order (used by the POS active-order cards)
+    const id = inject(ActivatedRoute).snapshot.queryParamMap.get('view');
+    const linked = this.orders().find((o) => o.id === id);
+    if (linked) this.view(linked);
   }
 
   pay(o: Order) {

@@ -6,6 +6,7 @@ export interface MenuItem {
   price: number;
   category: string;
   image: string; // unsplash photo id
+  soldOut?: boolean; // 86'd: shown greyed out, can't be added
 }
 
 export interface CartLine {
@@ -66,6 +67,7 @@ export const MENU: MenuItem[] = [
     price: 160,
     category: 'Main Course',
     image: 'photo-1529692236671-f1f6cf9683ba',
+    soldOut: true,
   },
   {
     id: 6,
@@ -107,8 +109,6 @@ export const ACTIVE_ORDERS: ActiveOrder[] = [
   { id: 'ORD-1041', table: '9', customer: 'Steve Houdini', progress: 60, items: 9 },
   { id: 'ORD-1039', table: '1', customer: 'Maulana Ragnar', progress: 40, items: 12 },
 ];
-
-export const FREE_TABLES = ['T2', 'T6', 'T8', 'T10', 'T13', 'T14', 'T15', 'Bar 1'];
 
 export const MODIFIERS = [
   'No onions',

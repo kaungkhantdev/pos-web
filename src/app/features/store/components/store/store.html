@@ -145,7 +145,11 @@
           <div>
             <label for="pReceipt" class="block text-sm font-medium text-gray-700 mb-2">Receipt Printer</label>
             <select id="pReceipt" formControlName="receipt" [class]="field(pr.receipt)">
-<!--              @for (o of receiptPrinters(); track o.id) { <option [ngValue]="o.id">{{ o.label }}</option> }-->
+              <option value="">Select a printer</option>
+              @for (o of receiptPrinters(); track o.id) { <option [ngValue]="o.id">{{ o.name }}</option> }
+              @empty {
+                <option [ngValue]="null" disabled>No receipt printer — add one below</option>
+              }
             </select>
           </div>
           <div>

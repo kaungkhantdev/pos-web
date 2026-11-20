@@ -13,19 +13,19 @@ import {
 //   POST /api/stock-movements/stock-in, POST /api/stock-movements/adjust
 // Products (menu items) read id, name and unit from INGREDIENTS for recipes, so keep ids stable.
 export const INGREDIENTS: Ingredient[] = [
-  { id: 1, name: 'Chicken Breast', sku: 'SKU-0119', unit: 'g', onHand: 800, reorderLevel: 5000 },
-  { id: 2, name: 'Green Tea Leaves', sku: 'SKU-0231', unit: 'g', onHand: 300, reorderLevel: 1200 },
-  { id: 3, name: 'Coffee Beans', sku: 'SKU-0087', unit: 'g', onHand: 500, reorderLevel: 1500 },
-  { id: 4, name: 'Salmon Fillet', sku: 'SKU-0142', unit: 'g', onHand: 3600, reorderLevel: 2000 },
-  { id: 5, name: 'Cooking Oil', sku: 'SKU-0154', unit: 'ml', onHand: 4000, reorderLevel: 6000 },
-  { id: 6, name: 'Jasmine Rice', sku: 'SKU-0150', unit: 'g', onHand: 18000, reorderLevel: 10000 },
-  { id: 7, name: 'Coconut Milk', sku: 'SKU-0164', unit: 'ml', onHand: 0, reorderLevel: 2000 },
-  { id: 8, name: 'Rice Noodles', sku: 'SKU-0151', unit: 'g', onHand: 6000, reorderLevel: 3000 },
-  { id: 9, name: 'Shrimp', sku: 'SKU-0143', unit: 'g', onHand: 2400, reorderLevel: 1500 },
-  { id: 10, name: 'Eggs', sku: 'SKU-0170', unit: 'pcs', onHand: 90, reorderLevel: 30 },
-  { id: 11, name: 'Cheddar Cheese', sku: 'SKU-0175', unit: 'g', onHand: 1800, reorderLevel: 1000 },
-  { id: 12, name: 'Thai Chili', sku: 'SKU-0180', unit: 'g', onHand: 700, reorderLevel: 300 },
-  { id: 13, name: 'Fresh Milk', sku: 'SKU-0102', unit: 'ml', onHand: 8000, reorderLevel: 4000 },
+  { id: 1, name: 'Chicken Breast', sku: 'SKU-0119', unit: 'g', onHand: 800, reorderLevel: 5000, costPerUnit: 0.12 },
+  { id: 2, name: 'Green Tea Leaves', sku: 'SKU-0231', unit: 'g', onHand: 300, reorderLevel: 1200, costPerUnit: 1.2 },
+  { id: 3, name: 'Coffee Beans', sku: 'SKU-0087', unit: 'g', onHand: 500, reorderLevel: 1500, costPerUnit: 0.8 },
+  { id: 4, name: 'Salmon Fillet', sku: 'SKU-0142', unit: 'g', onHand: 3600, reorderLevel: 2000, costPerUnit: 0.65 },
+  { id: 5, name: 'Cooking Oil', sku: 'SKU-0154', unit: 'ml', onHand: 4000, reorderLevel: 6000, costPerUnit: 0.06 },
+  { id: 6, name: 'Jasmine Rice', sku: 'SKU-0150', unit: 'g', onHand: 18000, reorderLevel: 10000, costPerUnit: 0.04 },
+  { id: 7, name: 'Coconut Milk', sku: 'SKU-0164', unit: 'ml', onHand: 0, reorderLevel: 2000, costPerUnit: 0.06 },
+  { id: 8, name: 'Rice Noodles', sku: 'SKU-0151', unit: 'g', onHand: 6000, reorderLevel: 3000, costPerUnit: 0.05 },
+  { id: 9, name: 'Shrimp', sku: 'SKU-0143', unit: 'g', onHand: 2400, reorderLevel: 1500, costPerUnit: 0.4 },
+  { id: 10, name: 'Eggs', sku: 'SKU-0170', unit: 'pcs', onHand: 90, reorderLevel: 30, costPerUnit: 4.5 },
+  { id: 11, name: 'Cheddar Cheese', sku: 'SKU-0175', unit: 'g', onHand: 1800, reorderLevel: 1000, costPerUnit: 0.45 },
+  { id: 12, name: 'Thai Chili', sku: 'SKU-0180', unit: 'g', onHand: 700, reorderLevel: 300, costPerUnit: 0.1 },
+  { id: 13, name: 'Fresh Milk', sku: 'SKU-0102', unit: 'ml', onHand: 8000, reorderLevel: 4000, costPerUnit: 0.05 },
 ];
 
 // TODO: comes from products where trackStock is true (GET /api/products?trackStock=true)
@@ -37,8 +37,9 @@ export const BOUGHT_IN: BoughtInItem[] = [
     category: 'Drinks',
     onHand: 48,
     reorderLevel: 24,
+    costPrice: 7,
   },
-  { id: 102, name: 'Coke (can)', sku: 'SKU-0321', category: 'Drinks', onHand: 9, reorderLevel: 24 },
+  { id: 102, name: 'Coke (can)', sku: 'SKU-0321', category: 'Drinks', onHand: 9, reorderLevel: 24, costPrice: 12 },
   {
     id: 103,
     name: 'Mango Sticky Rice (pre-made)',
@@ -46,6 +47,7 @@ export const BOUGHT_IN: BoughtInItem[] = [
     category: 'Desserts',
     onHand: 0,
     reorderLevel: 6,
+    costPrice: 45,
   },
   {
     id: 104,
@@ -54,6 +56,7 @@ export const BOUGHT_IN: BoughtInItem[] = [
     category: 'Desserts',
     onHand: 14,
     reorderLevel: 10,
+    costPrice: 25,
   },
 ];
 
@@ -66,7 +69,7 @@ const m = (
   balance: number,
   by: string,
   at: string,
-  ref: { orderNo?: string; note?: string } = {},
+  ref: { orderNo?: string; note?: string; unitCost?: number } = {},
 ): Movement => ({ id, itemKind, itemId, type, change, balance, by, at, ...ref });
 
 export const MOVEMENTS: Movement[] = [
@@ -80,6 +83,7 @@ export const MOVEMENTS: Movement[] = [
   }),
   m(3, 'ingredient', 4, 'stock_in', 2000, 3600, 'Admin', '2026-07-07T09:12:00', {
     note: 'Supplier delivery',
+    unitCost: 0.65,
   }),
   m(2, 'product', 104, 'adjustment', -2, 14, 'Somchai K.', '2026-07-06T21:10:00', {
     note: 'Expired',
@@ -95,9 +99,10 @@ export const MOVEMENT_TYPES: Record<MovementType, { label: string; badge: string
   adjustment: { label: 'Adjustment', badge: 'bg-amber-50 text-amber-600' },
 };
 
-export const ITEM_KINDS: Record<ItemKind, { label: string; badge: string }> = {
-  ingredient: { label: 'Ingredient', badge: 'bg-gray-100 text-gray-600' },
-  product: { label: 'Bought-in item', badge: 'bg-purple-50 text-purple-600' },
+/** small tag under an item name (ui-kit `.inv-kind`) */
+export const ITEM_KINDS: Record<ItemKind, { label: string; icon: string; tag: string }> = {
+  ingredient: { label: 'Ingredient', icon: 'hgi-leaf-01', tag: '' },
+  product: { label: 'Bought-in item', icon: 'hgi-package', tag: 'inv-kind-product' },
 };
 
 export const STOCK_STATUS: Record<StockStatus, { label: string; badge: string }> = {

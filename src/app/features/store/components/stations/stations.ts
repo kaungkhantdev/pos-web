@@ -3,8 +3,12 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { Station, StationType } from '../../data/station.model';
-import { Printer } from '../../data/printing.model';
+import { Station, StationType } from '../../data/stations.model';
+import { STATION_TYPES } from '../../data/data';
+import { PrintersService } from '../../data/printers.service';
+import { StationsService } from '../../data/stations.service';
+import { finalize } from 'rxjs';
+import { errorMessage } from '../../../../core/api/error-messages';
 
 @Component({
   selector: 'app-stations',
@@ -16,22 +20,33 @@ export class Stations {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private printerService = inject(PrintersService);
+  private stationService = inject(StationsService);
 
-  stations = signal<Station[]>([]);
-  printers = signal<Printer[]>([]);
+  printers = this.printerService.printers;
+  stations = this.stationService.stations;
 
   formOpen = signal(false);
   editing = signal<Station | null>(null);
+  saving = signal(false);
+
+  ngOnInit() {
+    this.stationService.load().subscribe({
+      error: (e) => this.toast.error("Couldn't load stations", errorMessage(e)),
+    });
+  }
+
+  types = STATION_TYPES;
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(40)]],
     type: this.fb.control<StationType>('kitchen'),
-    printerId: this.fb.control<string | null>(null), // null = display only
+    printerId: this.fb.control<number | null>(null),
   });
 
-  /** "Prints to …", or display only when it has no printer */
   printsTo(s: Station) {
-    return `Prints to Display only (no printer)`;
+    const p = this.printerService.printer(s.printerId);
+    return p ? `Prints to ${p.name}` : 'Display only (no printer)';
   }
 
   invalid(c: AbstractControl) {
@@ -63,15 +78,20 @@ export class Stations {
       this.form.markAllAsTouched();
       return;
     }
-    const v = this.form.getRawValue();
-    const station: Station = {
-      id: 1,
-      name: v.name.trim(),
-      type: v.type,
-      printerId: v.printerId,
-    };
-    this.formOpen.set(false);
-    this.toast.success('Station saved', `${station.name} station has been saved.`);
+    const payload = this.form.getRawValue();
+    const editing = this.editing();
+    const request = editing
+      ? this.stationService.update(editing.id, payload)
+      : this.stationService.create(payload);
+    this.saving.set(true);
+
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => {
+        this.toast.success(editing ? 'Station updated' : 'Station added');
+        this.formOpen.set(false);
+      },
+      error: (err) => this.toast.error('Station not saved', err.message),
+    });
   }
 
   async remove(s: Station) {

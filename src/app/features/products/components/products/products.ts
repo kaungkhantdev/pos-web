@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
   CATEGORY_OPTIONS,
@@ -35,6 +36,30 @@ type RecipeRow = FormGroup<{
 }>;
 
 const PAGE_SIZE = 10;
+
+export interface CostSummary {
+  /** cost of one: the typed cost (bought-in) or recipe amounts x ingredient cost; null = nothing to go on */
+  cost: number | null;
+  /** price − cost; null until both are known */
+  profit: number | null;
+  /** profit as a share of the price, 0–100 */
+  margin: number | null;
+  /** recipe lines whose ingredient has no cost yet */
+  missing: number;
+}
+
+/** cost and margin of one item, from the form values */
+export function costSummary(
+  price: number | null,
+  cost: number | null,
+  missing = 0,
+): CostSummary {
+  // 4 decimals, like order_items.unit_cost, so 180 × 0.12 + 200 × 0.04 is 29.6, not 29.599999…
+  if (cost != null) cost = Math.round(cost * 10000) / 10000;
+  if (cost == null || price == null || price <= 0) return { cost, profit: null, margin: null, missing };
+  const profit = Math.round((price - cost) * 10000) / 10000;
+  return { cost, profit, margin: Math.round((profit / price) * 100), missing };
+}
 const TONES = [
   'bg-[#00c066]/10 text-[#00994f]',
   'bg-blue-50 text-blue-500',
@@ -171,6 +196,8 @@ export class Products {
       Validators.min(0),
       Validators.pattern(/^\d+$/),
     ]),
+    /** bought-in only; made items get their cost from the recipe */
+    costPrice: this.fb.control<number | null>(null, Validators.min(0)),
     recipe: this.fb.array<RecipeRow>([]),
     available: [true],
   });
@@ -181,6 +208,27 @@ export class Products {
 
   /** mirrors the Track stock switch so the template can show recipe or stock */
   trackStock = signal(false);
+
+  private formValue = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  /** live "Cost each … · Profit … · margin" under the stock / recipe part of the form */
+  cost = computed(() => {
+    const v = this.formValue();
+    const price = v.price ?? null;
+    if (v.trackStock) return costSummary(price, v.costPrice ?? null);
+    const byId = new Map(this.ingredients.map((i) => [i.id, i.costPerUnit]));
+    let total = 0;
+    let lines = 0;
+    let missing = 0;
+    for (const r of v.recipe ?? []) {
+      if (r.ingredientId == null || !r.qty || r.qty <= 0) continue;
+      const unitCost = byId.get(r.ingredientId) ?? 0;
+      if (!unitCost) missing++;
+      total += r.qty * unitCost;
+      lines++;
+    }
+    return costSummary(price, lines ? total : null, missing);
+  });
 
   constructor() {
     this.form.controls.trackStock.valueChanges.subscribe((on) => this.trackStock.set(on));
@@ -227,6 +275,7 @@ export class Products {
       price: null,
       trackStock: false,
       stock: 0,
+      costPrice: null,
       available: true,
     });
     this.setRecipe([]);
@@ -245,6 +294,7 @@ export class Products {
       price: p.price,
       trackStock: p.trackStock,
       stock: p.stock,
+      costPrice: p.costPrice,
       available: p.available,
     });
     this.setRecipe(p.recipe);
@@ -274,7 +324,9 @@ export class Products {
       this.recipeRows.controls.some(
         (r) => (r.value.ingredientId !== null || r.value.qty !== null) && r.invalid,
       );
-    const stockBad = raw.trackStock && !this.editing() && this.form.controls.stock.invalid;
+    const stockBad =
+      raw.trackStock &&
+      ((!this.editing() && this.form.controls.stock.invalid) || this.form.controls.costPrice.invalid);
     const rest = ['name', 'sku', 'barcode', 'categoryId', 'stationId', 'price'] as const;
 
     if (rest.some((k) => this.form.controls[k].invalid) || recipeBad || stockBad) {
@@ -293,6 +345,7 @@ export class Products {
       trackStock: raw.trackStock,
       // stock only changes through Stock In / Adjust once the item exists
       stock: raw.trackStock ? (current?.trackStock ? current.stock : (raw.stock ?? 0)) : 0,
+      costPrice: raw.trackStock ? raw.costPrice : null,
       recipe: raw.trackStock
         ? []
         : recipeLines.map((r) => ({ ingredientId: r.ingredientId!, qty: r.qty! })),
@@ -426,7 +479,7 @@ export class Products {
     available: [true],
   });
 
-  /** the amount only applies when the modifier uses an ingredient */
+  /** the amount only applies when the modifier uses an inventory */
   modIngredient = signal<number | null>(null);
 
   private syncModQty(id: number | null) {

@@ -39,7 +39,7 @@ describe('ConfirmBox', () => {
     expect(el().querySelector('.cf-title')?.textContent).toContain('Delete item?');
     expect(el().querySelector('.cf-msg')?.textContent).toContain('This cannot be undone.');
     expect(el().querySelector('.cf-head')?.classList).toContain('cf-danger');
-    const ok = el().querySelector<HTMLButtonElement>('.cf-btn-danger')!;
+    const ok = el().querySelector<HTMLButtonElement>('.ui-btn--danger')!;
     expect(ok.textContent).toContain('Delete');
     expect(ok.querySelector('.hgi-delete-02')).not.toBeNull();
 
@@ -53,13 +53,13 @@ describe('ConfirmBox', () => {
     confirm.ask({ tone: 'warning', title: 'Log out?', confirmText: 'Log out' });
     await fixture.whenStable();
     expect(el().querySelector('.cf-head')?.classList).toContain('cf-warning');
-    expect(el().querySelector('.cf-btn-warning')?.textContent).toContain('Log out');
+    expect(el().querySelector('.ui-btn--warning')?.textContent).toContain('Log out');
   });
 
   it('resolves false on Dismiss', async () => {
     const answer = confirm.ask({ title: 'Clear this order?' });
     await fixture.whenStable();
-    el().querySelector<HTMLButtonElement>('.cf-btn-soft')!.click();
+    el().querySelector<HTMLButtonElement>('.ui-btn--soft')!.click();
     expect(await answer).toBe(false);
   });
 

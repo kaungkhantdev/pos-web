@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Modal } from '../../../../shared/components/modal/modal';
@@ -6,7 +6,15 @@ import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { PaperSize } from '../../../../core/store/store.model';
 import { PAPER_SIZES } from '../../store.options';
-import { Printer, PrinterConnection, PrinterPurpose } from '../../data/printing.model';
+import {
+  Printer,
+  PrinterConnection,
+  PrinterPurpose,
+} from '../../data/printers.model';
+import { CONNECTIONS, PURPOSES } from '../../data/data';
+import { PrintersService } from '../../data/printers.service';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { finalize } from 'rxjs';
 
 const IPV4 = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
 
@@ -20,8 +28,18 @@ export class Printers {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private printerService = inject(PrintersService);
 
-  printers = signal<Printer[]>([]);
+  purposes = PURPOSES;
+  connections = CONNECTIONS;
+
+  printers = this.printerService.printers;
+
+  ngOnInit() {
+    this.printerService.load().subscribe({
+      error: (e) => this.toast.error("Couldn't load printers", errorMessage(e)),
+    });
+  }
 
   /** the saved receipt printer can't be deleted */
   receiptPrinterId = input('');
@@ -31,6 +49,7 @@ export class Printers {
   formOpen = signal(false);
   editing = signal<Printer | null>(null);
   isNetwork = signal(true);
+  saving = signal(false);
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(60)]],
@@ -85,60 +104,59 @@ export class Printers {
   }
 
   edit(p: Printer) {
+    console.log('edit printer', p);
     this.editing.set(p);
     this.form.reset({
       name: p.name,
       purpose: p.purpose,
-      paperSize: p.paperSize,
       connection: p.connection,
-      ip: p.ip ?? '',
-      port: p.port ?? 9100,
+      paperSize: '80mm',
+      ip: '',
+      port: 9100,
     });
     this.syncConnection(p.connection);
     this.formOpen.set(true);
   }
 
   save() {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-    const v = this.form.getRawValue();
-    const net = v.connection === 'network';
-    const current = this.editing();
-    const printer: Printer = {
-      id: current?.id ?? `printer-${Date.now()}`,
-      name: v.name.trim(),
-      purpose: v.purpose,
-      connection: v.connection,
-      paperSize: v.paperSize,
-      online: current?.online ?? true,
-      ...(net ? { ip: v.ip.trim(), port: v.port ?? 9100 } : {}),
-    };
-    this.formOpen.set(false);
-    this.toast.success('Printer saved', `${printer.name} is ready to use.`);
+    if (this.form.invalid || this.saving()) return;
+
+    const payload = this.form.getRawValue();
+    const editing = this.editing();
+    const request = editing
+      ? this.printerService.update(editing.id, payload)
+      : this.printerService.create(payload);
+
+    this.saving.set(true);
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => {
+        this.toast.success(editing ? 'Printer updated' : 'Printer added');
+        this.formOpen.set(false);
+      },
+      error: (e) => this.toast.error('Printer not saved', errorMessage(e)),
+    });
   }
 
   testPrint(p: Printer) {
-    if (!p.online) {
-      this.toast.error(
-        'Printer offline',
-        `${p.name} isn't responding. Check it's on and connected.`,
-      );
-      return;
-    }
+    // if (!p.online) {
+    //   this.toast.error(
+    //     'Printer offline',
+    //     `${p.name} isn't responding. Check it's on and connected.`,
+    //   );
+    //   return;
+    // }
     // TODO: POST /api/printers/{id}/test
     this.toast.info('Test page sent', `Check ${p.name} for the test page.`);
   }
 
   async remove(p: Printer) {
-    if (p.id === this.receiptPrinterId()) {
-      this.toast.error(
-        'Printer in use',
-        `${p.name} prints your receipts. Choose another receipt printer and save first.`,
-      );
-      return;
-    }
+    // if (p.id === this.receiptPrinterId()) {
+    //   this.toast.error(
+    //     'Printer in use',
+    //     `${p.name} prints your receipts. Choose another receipt printer and save first.`,
+    //   );
+    //   return;
+    // }
     const ok = await this.confirm.ask({
       title: 'Delete printer?',
       message: `Remove ${p.name}? Stations that print to it will switch to display only.`,
@@ -146,6 +164,11 @@ export class Printers {
       confirmIcon: 'hgi-delete-02',
     });
     if (!ok) return;
+    const id = p.id;
+    this.printerService.delete(p.id).subscribe({
+      next: () => this.toast.success('Printer deleted', `${p.name} has been removed.`),
+      error: (e) => this.toast.error('Printer not saved', errorMessage(e)),
+    });
     this.toast.success('Printer deleted', `${p.name} has been removed.`);
   }
 }

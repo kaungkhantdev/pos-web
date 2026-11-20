@@ -8,11 +8,11 @@
     </div>
     <div class="flex items-center gap-2">
       <button type="button" (click)="openMerge()"
-              class="inline-flex items-center gap-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-sm font-semibold px-4 h-10 rounded-xl transition-colors">
+              class="ui-btn ui-btn--secondary">
         <i class="hgi-stroke hgi-arrow-merge text-lg" aria-hidden="true"></i> Merge
       </button>
       <button type="button" (click)="openAdd()"
-              class="inline-flex items-center gap-2 bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold px-4 h-10 rounded-xl transition-colors">
+              class="ui-btn ui-btn--primary">
         <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Table
       </button>
     </div>
@@ -33,11 +33,10 @@
   </div>
 
   <!-- Section tabs -->
-  <div class="flex items-center gap-1 mb-5 bg-white rounded-xl p-1 w-fit max-w-full overflow-x-auto scrollbar-hide" role="tablist" aria-label="Sections">
+  <div class="ui-tabs mb-5 max-w-full overflow-x-auto scrollbar-hide" role="tablist" aria-label="Sections">
     @for (s of sections; track s.value) {
       <button type="button" role="tab" [attr.aria-selected]="section() === s.value" (click)="section.set(s.value)"
-              class="px-4 h-9 rounded-lg text-sm font-medium whitespace-nowrap inline-flex items-center gap-1.5"
-              [class]="section() === s.value ? 'bg-[#00c066] text-white' : 'text-gray-500 hover:bg-gray-50'">
+              class="ui-tab inline-flex items-center gap-1.5">
         {{ s.label }}
         <span class="text-[11px] opacity-70">{{ sectionCount(s.value) }}</span>
       </button>
@@ -65,7 +64,7 @@
       <div class="col-span-full bg-white rounded-2xl py-12 text-center text-sm text-gray-400">
         <i class="hgi-stroke hgi-table-01 text-2xl block mb-2" aria-hidden="true"></i>
         No tables in this section yet.
-        <button type="button" (click)="openAdd()" class="text-[#00994f] font-medium hover:text-[#007a3f]">Add one</button>
+        <button type="button" (click)="openAdd()" class="ui-link">Add one</button>
       </div>
     }
   </div>
@@ -83,13 +82,13 @@
         </div>
       </div>
       <button type="button" (click)="actionsOpen.set(false)" aria-label="Close"
-              class="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400">
+              class="ui-icon-btn">
         <i class="hgi-stroke hgi-cancel-01" aria-hidden="true"></i>
       </button>
     </div>
     <div class="px-6 py-5 grid grid-cols-2 gap-3">
       <button type="button" (click)="openOrder()"
-              class="col-span-2 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold flex items-center justify-center gap-2">
+              class="col-span-2 ui-btn ui-btn--primary">
         <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> {{ hasBill() ? 'Open Order' : 'New Order' }}
       </button>
       <button type="button" (click)="openTransfer()" [disabled]="!hasBill() || !free().length" class="tbl-action">
@@ -127,9 +126,9 @@
     </div>
   </div>
   <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-    <button type="button" (click)="transferOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+    <button type="button" (click)="transferOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
     <button type="button" (click)="transfer()" [disabled]="transferTo() === null"
-            class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed">Transfer</button>
+            class="ui-btn ui-btn--primary">Transfer</button>
   </div>
 </app-modal>
 
@@ -161,9 +160,9 @@
     }
   </div>
   <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-    <button type="button" (click)="mergeOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+    <button type="button" (click)="mergeOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
     <button type="button" (click)="merge()" [disabled]="mergeIds().length < 2"
-            class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed">Merge Selected</button>
+            class="ui-btn ui-btn--primary">Merge Selected</button>
   </div>
 </app-modal>
 
@@ -179,7 +178,7 @@
     <div>
       <label for="splitGuests" class="block text-sm font-medium text-gray-700 mb-2">Number of guests</label>
       <input id="splitGuests" type="number" min="1" [value]="guests()" (input)="guests.set($any($event.target).valueAsNumber || null)"
-             class="w-full h-10 px-4 rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm" />
+             class="ui-input" />
     </div>
     <div class="bg-gray-50 rounded-xl divide-y divide-gray-100">
       <div class="flex items-center justify-between px-4 py-3 text-sm"><span class="text-gray-500">Total bill</span><span class="font-semibold text-gray-900">{{ billHolder()?.bill ?? 0 | baht }}</span></div>
@@ -187,8 +186,8 @@
     </div>
   </div>
   <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-    <button type="button" (click)="splitOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
-    <button type="button" (click)="printSplit()" class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold">Print Split Bills</button>
+    <button type="button" (click)="splitOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+    <button type="button" (click)="printSplit()" class="ui-btn ui-btn--primary">Print Split Bills</button>
   </div>
 </app-modal>
 
@@ -201,8 +200,7 @@
         <label for="tblName" class="block text-sm font-medium text-gray-700 mb-2">Table name / number</label>
         <input id="tblName" type="text" formControlName="name" placeholder="e.g. T16" maxlength="12"
                [attr.aria-invalid]="invalid(f.name)"
-               class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm"
-               [class]="invalid(f.name) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+               class="ui-input" />
         @if (invalid(f.name)) {
           <p class="text-xs text-red-600 mt-1.5">
             @if (f.name.hasError('duplicate')) { A table with this name already exists. } @else { Enter a table name. }
@@ -214,22 +212,21 @@
           <label for="tblSeats" class="block text-sm font-medium text-gray-700 mb-2">Seats</label>
           <input id="tblSeats" type="number" min="1" max="30" formControlName="seats"
                  [attr.aria-invalid]="invalid(f.seats)"
-                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm"
-                 [class]="invalid(f.seats) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+                 class="ui-input" />
           @if (invalid(f.seats)) { <p class="text-xs text-red-600 mt-1.5">1 to 30 seats.</p> }
         </div>
         <div>
           <label for="tblSection" class="block text-sm font-medium text-gray-700 mb-2">Section</label>
           <select id="tblSection" formControlName="section"
-                  class="w-full h-10 px-3 rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm">
+                  class="ui-input px-3">
             @for (s of sections; track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
           </select>
         </div>
       </div>
     </div>
     <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-      <button type="button" (click)="addOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
-      <button type="submit" class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold">Add Table</button>
+      <button type="button" (click)="addOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+      <button type="submit" class="ui-btn ui-btn--primary">Add Table</button>
     </div>
   </form>
 </app-modal>

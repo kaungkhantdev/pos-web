@@ -18,6 +18,7 @@ export const INGREDIENT_OPTIONS = INGREDIENTS.map((i) => ({
   id: i.id,
   name: i.name,
   unit: i.unit,
+  costPerUnit: i.costPerUnit,
 }));
 
 export const LOW_STOCK_AT = 5;
@@ -38,7 +39,7 @@ export const STOCK_BADGE: Record<StockLevel, string> = {
   ok: 'bg-green-50 text-green-600',
 };
 
-/** ingredient id by name; the inventory list may change, so missing names are skipped */
+/** inventory id by name; the inventory list may change, so missing names are skipped */
 const ing = (name: string) => INGREDIENTS.find((i) => i.name === name)?.id ?? null;
 
 const recipe = (...lines: [string, number][]): RecipeLine[] =>
@@ -84,7 +85,7 @@ const p = (
   categoryId: number,
   stationId: number,
   price: number,
-  made: RecipeLine[] | { stock: number },
+  made: RecipeLine[] | { stock: number; cost: number | null },
   available = true,
   modifierIds: number[] = [],
 ): Product => ({
@@ -97,6 +98,7 @@ const p = (
   price,
   trackStock: !Array.isArray(made),
   stock: Array.isArray(made) ? 0 : made.stock,
+  costPrice: Array.isArray(made) ? null : made.cost,
   recipe: Array.isArray(made) ? made : [],
   available,
   modifierIds,
@@ -184,7 +186,7 @@ export const PRODUCTS: Product[] = [
     true,
     [6],
   ),
-  p(8, 'Mango Sticky Rice', 'SKU-0301', '885004567890', 4, 1, 120, { stock: 0 }, false),
+  p(8, 'Mango Sticky Rice', 'SKU-0301', '885004567890', 4, 1, 120, { stock: 0, cost: 45 }, false),
   p(
     9,
     'Caesar Salad',
@@ -197,5 +199,5 @@ export const PRODUCTS: Product[] = [
     true,
     [4],
   ),
-  p(10, 'Bottled Water', 'SKU-0320', '885006789012', 3, 2, 20, { stock: 4 }),
+  p(10, 'Bottled Water', 'SKU-0320', '885006789012', 3, 2, 20, { stock: 4, cost: 7 }),
 ];

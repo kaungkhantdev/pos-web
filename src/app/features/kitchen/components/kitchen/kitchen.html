@@ -65,15 +65,15 @@
               @switch (t.status) {
                 @case ('queued') {
                   <button type="button" (click)="start(t)"
-                          class="mt-4 w-full h-9 rounded-lg bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">Start Cooking</button>
+                          class="mt-4 w-full ui-btn ui-btn--primary ui-btn--md">Start Cooking</button>
                 }
                 @case ('preparing') {
                   <button type="button" (click)="markReady(t)"
-                          class="mt-4 w-full h-9 rounded-lg bg-[#1b1b1d] hover:bg-black text-white text-sm font-semibold transition-colors">Mark Ready</button>
+                          class="mt-4 w-full ui-btn ui-btn--dark ui-btn--md">Mark Ready</button>
                 }
                 @case ('ready') {
                   <button type="button" (click)="bump(t)"
-                          class="mt-4 w-full h-9 rounded-lg bg-[#00994f] hover:bg-[#007a3f] text-white text-sm font-semibold transition-colors">Bump / Served</button>
+                          class="mt-4 w-full ui-btn ui-btn--primary-strong ui-btn--md">Bump / Served</button>
                 }
                 @case ('completed') {
                   <p class="mt-3 text-xs text-gray-400 flex items-center gap-1">

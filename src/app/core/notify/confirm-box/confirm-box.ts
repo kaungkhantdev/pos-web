@@ -2,10 +2,10 @@ import { Component, DestroyRef, effect, ElementRef, inject, viewChild } from '@a
 import { ConfirmService, ConfirmTone } from '../confirm.service';
 
 const TONES: Record<ConfirmTone, { icon: string; btn: string }> = {
-  danger: { icon: 'hgi-alert-02', btn: 'cf-btn-danger' },
-  warning: { icon: 'hgi-alert-02', btn: 'cf-btn-warning' },
-  info: { icon: 'hgi-information-circle', btn: 'cf-btn-primary' },
-  success: { icon: 'hgi-checkmark-circle-02', btn: 'cf-btn-primary' },
+  danger: { icon: 'hgi-alert-02', btn: 'ui-btn--danger' },
+  warning: { icon: 'hgi-alert-02', btn: 'ui-btn--warning' },
+  info: { icon: 'hgi-information-circle', btn: 'ui-btn--primary' },
+  success: { icon: 'hgi-checkmark-circle-02', btn: 'ui-btn--primary' },
 };
 
 @Component({

@@ -16,6 +16,9 @@
       @if (t.message) {
         <p class="app-toast-msg">{{ t.message }}</p>
       }
+      @if (t.action) {
+        <button type="button" class="app-toast-action" (click)="toast.act(t.id)">{{ t.action.label }}</button>
+      }
     </div>
     <button
       type="button"

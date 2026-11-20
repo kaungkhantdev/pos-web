@@ -7,6 +7,13 @@ export interface ToastOptions {
   title?: string;
   message?: string;
   timeout?: number; // ms, 0 = stays until closed. Default 5000
+  /** optional button in the toast, e.g. { label: 'Undo', run: () => restore() } */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 export interface Toast {
@@ -14,6 +21,7 @@ export interface Toast {
   type: ToastType;
   title?: string;
   message?: string;
+  action?: ToastAction;
   leaving: boolean;
 }
 
@@ -32,6 +40,7 @@ export class ToastService {
       type: o.type ?? 'success',
       title: o.title,
       message: o.message,
+      action: o.action,
       leaving: false,
     };
     this.toasts.update((list) => [toast, ...list]); // newest on top
@@ -51,6 +60,14 @@ export class ToastService {
   }
   info(title: string, message?: string) {
     return this.show({ type: 'info', title, message });
+  }
+
+  /** runs the toast's action, then closes it */
+  act(id: number) {
+    const toast = this.toasts().find((t) => t.id === id);
+    if (!toast?.action || toast.leaving) return;
+    this.close(id);
+    toast.action.run();
   }
 
   close(id: number) {

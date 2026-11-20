@@ -8,7 +8,7 @@
     </div>
     @if (tab() === 'staff') {
       <button type="button" (click)="openCreate()"
-              class="inline-flex items-center gap-2 bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold px-4 h-10 rounded-xl transition-colors">
+              class="ui-btn ui-btn--primary">
         <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Staff
       </button>
     }
@@ -16,12 +16,11 @@
   </div>
 
   <!-- Tabs -->
-  <div class="flex items-center gap-1 mb-4 bg-white rounded-xl p-1 w-fit max-w-full overflow-x-auto" role="tablist" aria-label="Staff sections">
+  <div class="ui-tabs mb-4 max-w-full overflow-x-auto" role="tablist" aria-label="Staff sections">
     @for (t of tabs; track t.id) {
       <button type="button" role="tab" [id]="'tab-' + t.id" [attr.aria-selected]="tab() === t.id" [attr.aria-controls]="'panel-' + t.id"
               (click)="tab.set(t.id)"
-              class="shrink-0 px-4 h-9 rounded-lg text-sm font-medium transition-colors"
-              [class]="tab() === t.id ? 'bg-[#00c066] text-white' : 'text-gray-500 hover:bg-gray-50'">{{ t.label }}</button>
+              class="ui-tab">{{ t.label }}</button>
     }
   </div>
 
@@ -42,16 +41,16 @@
             <i class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400" aria-hidden="true"></i>
             <input type="search" placeholder="Search staff" aria-label="Search by name, username or email"
                    [value]="search()" (input)="onSearch($any($event.target).value)"
-                   class="w-full h-10 pl-10 pr-4 rounded-xl bg-white border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm" />
+                   class="ui-input ui-input--white ui-input--icon" />
           </div>
           <div class="flex items-center gap-2">
             <select aria-label="Filter by role" (change)="onRole($any($event.target).value)"
-                    class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600">
+                    class="ui-input ui-input--sm w-auto">
               <option value="" [selected]="roleFilter() === null">All roles</option>
               @for (r of store.roles(); track r.id) { <option [value]="r.id" [selected]="roleFilter() === r.id">{{ r.name }}</option> }
             </select>
             <select aria-label="Filter by status" (change)="onStatus($any($event.target).value)"
-                    class="h-9 px-3 rounded-lg bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm text-gray-600">
+                    class="ui-input ui-input--sm w-auto">
               <option value="" [selected]="!statusFilter()">All statuses</option>
               <option value="active" [selected]="statusFilter() === 'active'">Active</option>
               <option value="locked" [selected]="statusFilter() === 'locked'">Locked</option>
@@ -127,27 +126,27 @@
                       }
                       @if (st === 'disabled') {
                         <button type="button" (click)="enable(u)" title="Enable account" [attr.aria-label]="'Enable ' + u.name" data-action="enable"
-                                class="w-8 h-8 rounded-lg text-gray-400 hover:text-green-600 hover:bg-green-50 flex items-center justify-center">
+                                class="ui-icon-btn ui-icon-btn--success">
                           <i class="hgi-stroke hgi-user-check-01 text-base" aria-hidden="true"></i>
                         </button>
                       } @else {
                         <button type="button" (click)="disable(u)" [disabled]="me" [attr.aria-label]="'Disable ' + u.name" data-action="disable"
                                 [title]="me ? 'You cannot disable your own account' : 'Disable account'"
-                                class="w-8 h-8 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none">
+                                class="ui-icon-btn ui-icon-btn--warning disabled:opacity-30 disabled:pointer-events-none">
                           <i class="hgi-stroke hgi-user-block-01 text-base" aria-hidden="true"></i>
                         </button>
                       }
                       <button type="button" (click)="openReset(u)" [attr.aria-label]="'Reset password for ' + u.name" title="Reset password"
-                              class="w-8 h-8 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 flex items-center justify-center">
+                              class="ui-icon-btn ui-icon-btn--info">
                         <i class="hgi-stroke hgi-key-01 text-base" aria-hidden="true"></i>
                       </button>
                       <button type="button" (click)="openEdit(u)" [attr.aria-label]="'Edit ' + u.name" title="Edit"
-                              class="w-8 h-8 rounded-lg text-gray-400 hover:text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center">
+                              class="ui-icon-btn ui-icon-btn--brand">
                         <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
                       </button>
                       <button type="button" (click)="remove(u)" [disabled]="me" [attr.aria-label]="'Delete ' + u.name"
                               [title]="me ? 'You cannot delete your own account' : 'Delete'"
-                              class="w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none">
+                              class="ui-icon-btn ui-icon-btn--danger disabled:opacity-30 disabled:pointer-events-none">
                         <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
                       </button>
                     </div>
@@ -170,16 +169,15 @@
           <span>Showing {{ rows().length }} of {{ filtered().length }} users</span>
           <div class="flex items-center gap-1">
             <button type="button" aria-label="Previous page" [disabled]="page() <= 1" (click)="goTo(page() - 1)"
-                    class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-40">
+                    class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
               <i class="hgi-stroke hgi-arrow-left-01" aria-hidden="true"></i>
             </button>
             @for (n of pages(); track n) {
               <button type="button" (click)="goTo(n)" [attr.aria-current]="n === page() ? 'page' : null"
-                      class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-semibold"
-                      [class]="n === page() ? 'bg-[#00c066] text-white' : 'border border-gray-200 text-gray-500 hover:bg-gray-50'">{{ n }}</button>
+                      class="ui-icon-btn ui-icon-btn--outline ui-icon-btn--dark text-xs font-semibold">{{ n }}</button>
             }
             <button type="button" aria-label="Next page" [disabled]="page() >= pageCount()" (click)="goTo(page() + 1)"
-                    class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-40">
+                    class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
               <i class="hgi-stroke hgi-arrow-right-01" aria-hidden="true"></i>
             </button>
           </div>
@@ -200,8 +198,7 @@
         <label for="uName" class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
         <input id="uName" type="text" formControlName="name" placeholder="e.g. Nok Phan" maxlength="80"
                [attr.aria-invalid]="invalid(f.name)"
-               class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-               [class]="invalid(f.name) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+               class="ui-input" />
         @if (invalid(f.name)) { <p class="text-xs text-red-600 mt-1.5">Enter the staff member's name.</p> }
       </div>
 
@@ -211,8 +208,7 @@
           <input id="uUsername" type="text" formControlName="username" placeholder="e.g. nok" maxlength="30"
                  autocomplete="off" autocapitalize="none" spellcheck="false"
                  [attr.aria-invalid]="invalid(f.username)"
-                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-                 [class]="invalid(f.username) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+                 class="ui-input" />
           @if (invalid(f.username)) {
             <p class="text-xs text-red-600 mt-1.5">
               @if (f.username.hasError('duplicate')) { This username is taken. } @else { 3–30 lowercase letters, numbers, dots or dashes. }
@@ -223,8 +219,7 @@
           <label for="uEmail" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
           <input id="uEmail" type="email" formControlName="email" placeholder="name@astronity.co" autocomplete="off"
                  [attr.aria-invalid]="invalid(f.email)"
-                 class="w-full h-10 px-4 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-                 [class]="invalid(f.email) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+                 class="ui-input" />
           @if (invalid(f.email)) {
             <p class="text-xs text-red-600 mt-1.5">
               @if (f.email.hasError('duplicate')) { Another account already uses this email. } @else { Enter a valid email address. }
@@ -236,7 +231,7 @@
       <div>
         <label for="uRole" class="block text-sm font-medium text-gray-700 mb-2">Role</label>
         <select id="uRole" formControlName="roleId"
-                class="w-full h-10 px-4 rounded-xl bg-gray-50 border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm transition-colors">
+                class="ui-input">
           @for (r of store.roles(); track r.id) { <option [ngValue]="r.id">{{ r.name }}</option> }
         </select>
         <p class="text-xs text-gray-400 mt-1.5">
@@ -253,8 +248,8 @@
       }
     </div>
     <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-      <button type="button" (click)="formOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
-      <button type="submit" class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">
+      <button type="button" (click)="formOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+      <button type="submit" class="ui-btn ui-btn--primary">
         {{ editing() ? 'Save Changes' : 'Create User' }}
       </button>
     </div>
@@ -272,8 +267,8 @@
       </div>
     </div>
     <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
-      <button type="button" (click)="resetOpen.set(false)" class="px-4 h-10 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
-      <button type="submit" class="px-4 h-10 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold transition-colors">Reset</button>
+      <button type="button" (click)="resetOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+      <button type="submit" class="ui-btn ui-btn--primary">Reset</button>
     </div>
   </form>
 </app-modal>
@@ -283,15 +278,14 @@
   <div class="relative">
     <input [id]="id" [type]="show ? 'text' : 'password'" [formControl]="control" placeholder="••••••••" autocomplete="new-password"
            [attr.aria-invalid]="invalid(control)"
-           class="w-full h-10 pl-4 pr-24 rounded-xl bg-gray-50 border focus:outline-none focus:bg-white text-sm transition-colors"
-           [class]="invalid(control) ? 'border-red-500' : 'border-gray-200 focus:border-[#00c066]'" />
+           class="ui-input pl-4 pr-24" />
     <div class="absolute inset-y-0 right-1 flex items-center gap-0.5">
       <button type="button" (click)="toggle.set(!show)" [attr.aria-label]="show ? 'Hide password' : 'Show password'"
-              class="w-8 h-8 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 flex items-center justify-center">
+              class="ui-icon-btn hover:text-gray-600">
         <i class="hgi-stroke {{ show ? 'hgi-view-off-slash' : 'hgi-view' }}" aria-hidden="true"></i>
       </button>
       <button type="button" (click)="copy(control.value)" [disabled]="!control.value" aria-label="Copy password"
-              class="w-8 h-8 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 flex items-center justify-center disabled:opacity-30">
+              class="ui-icon-btn hover:text-gray-600 disabled:opacity-30">
         <i class="hgi-stroke hgi-copy-01" aria-hidden="true"></i>
       </button>
       <button type="button" (click)="fill === 'create' ? fillPassword() : fillReset()" aria-label="Generate password" title="Generate"

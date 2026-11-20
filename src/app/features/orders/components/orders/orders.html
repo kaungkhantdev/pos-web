@@ -7,7 +7,7 @@
       <p class="text-[15px] text-gray-500 mt-1">Track dine-in, takeaway and delivery orders in real time.</p>
     </div>
     <a routerLink="/pos"
-       class="inline-flex items-center gap-2 bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold px-4 h-10 rounded-xl transition-colors">
+       class="ui-btn ui-btn--primary">
       <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> New Order
     </a>
     <app-header-tools />
@@ -37,18 +37,17 @@
 
     <!-- Toolbar -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4">
-      <div class="flex items-center gap-1 bg-[#f4f4f5] rounded-xl p-1 w-fit max-w-full overflow-x-auto scrollbar-hide" role="tablist">
+      <div class="ui-tabs ui-tabs--soft max-w-full overflow-x-auto scrollbar-hide" role="tablist">
         @for (t of tabs; track t.key) {
           <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" (click)="setTab(t.key)"
-                  class="px-4 h-9 rounded-lg text-sm font-medium whitespace-nowrap"
-                  [class]="tab() === t.key ? 'bg-[#00c066] text-white' : 'text-gray-500 hover:bg-white'">{{ t.label }}</button>
+                  class="ui-tab">{{ t.label }}</button>
         }
       </div>
       <div class="relative w-full max-w-xs">
         <i class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400" aria-hidden="true"></i>
         <input type="search" placeholder="Search order, table or customer" aria-label="Search orders"
                [value]="search()" (input)="onSearch($any($event.target).value)"
-               class="w-full h-10 pl-10 pr-4 rounded-xl bg-white border border-gray-200 focus:outline-none focus:border-[#00c066] focus:bg-white text-sm" />
+               class="ui-input ui-input--white ui-input--icon" />
       </div>
     </div>
 
@@ -87,11 +86,11 @@
               <td class="px-5 py-4">
                 <div class="flex items-center justify-end gap-1">
                   <button #viewBtn type="button" (click)="view(o, viewBtn); $event.stopPropagation()" [attr.aria-label]="'View ' + o.id" title="View"
-                          class="w-8 h-8 rounded-lg text-gray-400 hover:text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center">
+                          class="ui-icon-btn ui-icon-btn--brand">
                     <i class="hgi-stroke hgi-view text-base" aria-hidden="true"></i>
                   </button>
                   <button type="button" (click)="print(o); $event.stopPropagation()" [attr.aria-label]="'Print ticket for ' + o.id" title="Print ticket"
-                          class="w-8 h-8 rounded-lg text-gray-400 hover:text-blue-500 hover:bg-blue-50 flex items-center justify-center">
+                          class="ui-icon-btn ui-icon-btn--info">
                     <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i>
                   </button>
                 </div>
@@ -114,16 +113,15 @@
       <span>Showing {{ rows().length }} of {{ filtered().length }} orders</span>
       <div class="flex items-center gap-1">
         <button type="button" aria-label="Previous page" [disabled]="page() <= 1" (click)="goTo(page() - 1)"
-                class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-40">
+                class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
           <i class="hgi-stroke hgi-arrow-left-01" aria-hidden="true"></i>
         </button>
         @for (p of pages(); track p) {
           <button type="button" (click)="goTo(p)" [attr.aria-current]="p === page() ? 'page' : null"
-                  class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-semibold"
-                  [class]="p === page() ? 'bg-[#00c066] text-white' : 'border border-gray-200 text-gray-500 hover:bg-gray-50'">{{ p }}</button>
+                  class="ui-icon-btn ui-icon-btn--outline ui-icon-btn--dark text-xs font-semibold">{{ p }}</button>
         }
         <button type="button" aria-label="Next page" [disabled]="page() >= pageCount()" (click)="goTo(page() + 1)"
-                class="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 disabled:opacity-40">
+                class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
           <i class="hgi-stroke hgi-arrow-right-01" aria-hidden="true"></i>
         </button>
       </div>

@@ -34,6 +34,7 @@ import {
 } from '../../data/store.form';
 import { firstValueFrom } from 'rxjs';
 import { applyFieldErrors } from '../../../../core/api/form-errors';
+import { PrintersService } from '../../data/printers.service';
 
 const PHONE = /^0\d{1,2}-?\d{3}-?\d{3,4}$/;
 const TAX_ID = /^\d{13}$/; // Thai tax ID
@@ -56,16 +57,17 @@ export class Store implements HasUnsavedChanges {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private store = inject(StoreService);
+  private printerService = inject(PrintersService);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   currencies = CURRENCIES;
   paymentOptions = PAYMENT_OPTIONS;
   printToggles = PRINT_TOGGLES;
 
+  receiptPrinters = this.printerService.printers;
+
   saving = signal(false);
-
   private local = signal<LocalSettings>(LOCAL_DEFAULTS);
-
 
   savedReceiptId = signal('');
 
@@ -92,7 +94,6 @@ export class Store implements HasUnsavedChanges {
     payments: this.fb.group({ cash: [true], card: [true], qr: [true] }, { validators: atLeastOne }),
     printer: this.fb.group({
       receipt: [''],
-      kitchen: [''], // no field any more: each station picks its printer; kept for ShopSettings
       paper: this.fb.control<PaperSize>('80mm'), // follows the receipt printer's paper size
       copies: this.fb.control<number | null>(1, [
         Validators.required,

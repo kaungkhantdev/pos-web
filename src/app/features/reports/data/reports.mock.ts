@@ -114,9 +114,67 @@ export const INGREDIENT_USAGE = [
   { name: 'Jasmine Rice', used: 210, unit: 'kg', cost: 8400 },
 ];
 
-/** costs other than ingredients (month); ingredient cost comes from INGREDIENT_USAGE */
-export const OTHER_COSTS = [
-  { label: 'Staff wages', amount: 210000, color: 'bg-[#1b1b1d]' },
-  { label: 'Rent & utilities', amount: 120000, color: 'bg-amber-400' },
-  { label: 'Other expenses', amount: 45100, color: 'bg-gray-300' },
+// ---------- Profit (V13 cost tracking) ----------
+// TODO: GET /api/reports/profit?from=&to= — sums over paid orders whose total_cost is set:
+//   grossSales = Σ subtotal, discounts = Σ discount_amount, taxIncluded = Σ tax_amount when the
+//   store's prices include tax (else 0), cost = Σ total_cost. Orders with total_cost NULL (sold
+//   before V13) are counted in uncostedOrders and left out of every figure.
+// Staff wages, rent etc. aren't recorded in the POS, so this is gross profit, not net profit.
+
+export interface ProfitSummary {
+  grossSales: number;
+  discounts: number;
+  taxIncluded: number;
+  cost: number;
+  orders: number;
+  uncostedOrders: number;
+}
+
+/** month figures; other periods are scaled from these */
+export const PROFIT: ProfitSummary = {
+  grossSales: 611040,
+  discounts: 18330,
+  taxIncluded: 38775,
+  cost: 166180,
+  orders: 3830,
+  uncostedOrders: 12,
+};
+
+/** month, per menu item: net sales exclude VAT; order discounts aren't split across items */
+export const PROFIT_ITEMS = [
+  { name: 'Chicken Rice Set', sold: 412, netSales: 46206, cost: 12195 },
+  { name: 'Salmon Nigiri', sold: 388, netSales: 29009, cost: 11019 },
+  { name: 'Iced Coffee', sold: 356, netSales: 18299, cost: 7796 },
+  { name: 'Pad Thai', sold: 301, netSales: 30944, cost: 13244 },
+  { name: 'Green Curry', sold: 264, netSales: 29607, cost: 6310 },
+  { name: 'Mango Sticky Rice', sold: 152, netSales: 17047, cost: 6840 },
+];
+
+export interface ProfitOrder {
+  orderNo: string;
+  at: string; // ISO, paid at
+  type: string; // Dine-in · T6
+  items: number;
+  /** after discounts, excluding VAT */
+  netSales: number;
+  /** orders.total_cost */
+  cost: number;
+  tag?: { label: string; tone: string };
+}
+
+/** today's paid orders, newest first */
+export const PROFIT_ORDERS: ProfitOrder[] = [
+  { orderNo: 'ORD-1042', at: '2026-07-07T12:31:00', type: 'Dine-in · T6', items: 4, netSales: 645, cost: 172.4 },
+  { orderNo: 'ORD-1041', at: '2026-07-07T12:18:00', type: 'Takeaway', items: 2, netSales: 205.61, cost: 49.6 },
+  { orderNo: 'ORD-1040', at: '2026-07-07T12:05:00', type: 'Dine-in · T2', items: 3, netSales: 280.37, cost: 116.2 },
+  { orderNo: 'ORD-1039', at: '2026-07-07T11:52:00', type: 'Delivery', items: 5, netSales: 514.02, cost: 139.8 },
+  {
+    orderNo: 'ORD-1038', at: '2026-07-07T11:40:00', type: 'Dine-in · T4', items: 6, netSales: 280.37, cost: 168.9,
+    tag: { label: '50% off', tone: 'bg-amber-50 text-amber-700' },
+  },
+  { orderNo: 'ORD-1037', at: '2026-07-07T11:26:00', type: 'Takeaway', items: 1, netSales: 112.15, cost: 29.6 },
+  {
+    orderNo: 'ORD-1036', at: '2026-07-07T11:10:00', type: 'Dine-in · T9', items: 2, netSales: 0, cost: 54,
+    tag: { label: 'Comped', tone: 'bg-red-50 text-red-600' },
+  },
 ];

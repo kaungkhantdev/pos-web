@@ -21,7 +21,7 @@
           </p>
         </div>
         <button #closeBtn type="button" (click)="close()" aria-label="Close order details"
-                class="w-9 h-9 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400 shrink-0">
+                class="ui-icon-btn ui-icon-btn--md">
           <i class="hgi-stroke hgi-cancel-01 text-lg leading-none" aria-hidden="true"></i>
         </button>
       </header>
@@ -208,24 +208,24 @@
       <footer class="flex gap-3 p-4 sm:p-5 border-t border-gray-100">
         @if (o.status === 'voided') {
           <button type="button" (click)="close()"
-                  class="flex-1 h-11 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Close</button>
+                  class="flex-1 ui-btn ui-btn--secondary ui-btn--lg">Close</button>
         } @else if (!m.paid) {
           <button type="button" (click)="voidOrder(o)" data-od-void
-                  class="flex-1 h-11 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 flex items-center justify-center gap-2">
+                  class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg">
             <i class="hgi-stroke hgi-cancel-circle text-base leading-none" aria-hidden="true"></i>Void order
           </button>
           <button type="button" (click)="pay.emit(o)"
-                  class="flex-1 h-11 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold flex items-center justify-center gap-2">
+                  class="flex-1 ui-btn ui-btn--primary ui-btn--lg">
             <i class="hgi-stroke hgi-credit-card text-base leading-none" aria-hidden="true"></i>Take payment
           </button>
         } @else {
           <button #refundBtn type="button" (click)="openRefund(o)" [disabled]="m.refundable <= 0" data-od-refund
-                  class="flex-1 h-11 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2">
+                  class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg disabled:opacity-40 disabled:pointer-events-none">
             <i class="hgi-stroke hgi-arrow-turn-backward text-base leading-none" aria-hidden="true"></i>
             {{ m.refundable > 0 ? 'Refund' : 'Fully refunded' }}
           </button>
           <button type="button" (click)="close()"
-                  class="flex-1 h-11 rounded-xl bg-[#00c066] hover:bg-[#00a857] text-white text-sm font-semibold">Done</button>
+                  class="flex-1 ui-btn ui-btn--primary ui-btn--lg">Done</button>
         }
       </footer>
     }
@@ -251,7 +251,7 @@
             </p>
           </div>
           <button type="button" (click)="closeRefund()" aria-label="Close refund"
-                  class="w-9 h-9 rounded-lg hover:bg-gray-100 flex items-center justify-center text-gray-400 shrink-0">
+                  class="ui-icon-btn ui-icon-btn--md">
             <i class="hgi-stroke hgi-cancel-01 text-lg leading-none" aria-hidden="true"></i>
           </button>
         </div>
@@ -269,7 +269,7 @@
                 <span class="absolute inset-y-0 left-4 flex items-center text-gray-400 text-sm">฿</span>
                 <input type="number" inputmode="decimal" min="1" step="0.01" [max]="m.refundable"
                        formControlName="amount" aria-label="Refund amount"
-                       class="w-full h-11 pl-9 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:border-[#00c066] text-sm" />
+                       class="ui-input ui-input--white ui-input--lg pl-9 pr-4" />
               </div>
             }
             <p class="text-xs text-gray-500 mt-2">Up to {{ m.refundable | baht }} can be refunded.</p>
@@ -293,12 +293,12 @@
           <div>
             <label for="rfReason" class="block text-sm font-medium text-gray-700 mb-2">Reason</label>
             <select id="rfReason" formControlName="reason"
-                    class="w-full h-11 px-4 rounded-xl border border-gray-200 bg-white focus:outline-none focus:border-[#00c066] text-sm">
+                    class="ui-input ui-input--white ui-input--lg">
               <option value="">Choose a reason</option>
               @for (r of reasons; track r) { <option [value]="r">{{ r }}</option> }
             </select>
             <textarea formControlName="note" rows="2" placeholder="Note (optional)" aria-label="Refund note"
-                      class="mt-2 w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-[#00c066] text-sm resize-none"></textarea>
+                      class="mt-2 ui-input ui-input--white ui-input--textarea py-2.5"></textarea>
           </div>
 
           <!-- Manager approval -->
@@ -324,9 +324,9 @@
 
         <div class="flex gap-3 p-5 border-t border-gray-100">
           <button type="button" (click)="closeRefund()"
-                  class="flex-1 h-11 rounded-xl border border-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-50">Cancel</button>
+                  class="flex-1 ui-btn ui-btn--secondary ui-btn--lg">Cancel</button>
           <button type="submit"
-                  class="flex-1 h-11 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold flex items-center justify-center gap-2">
+                  class="flex-1 ui-btn ui-btn--danger ui-btn--lg">
             <i class="hgi-stroke hgi-arrow-turn-backward text-base leading-none" aria-hidden="true"></i>
             <span>{{ refundAmount() > 0 ? 'Refund ' + (refundAmount() | baht) : 'Refund' }}</span>
           </button>

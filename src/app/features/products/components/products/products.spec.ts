@@ -122,7 +122,39 @@ describe('Products', () => {
     expect(component.modifierList().some((m) => m.id === egg.id)).toBe(true);
   });
 
-  it('only asks for an amount when the modifier uses an ingredient', () => {
+  it('works out cost and margin from the recipe', async () => {
+    const chickenRice = component.products().find((p) => p.name === 'Chicken Rice Set')!;
+    component.openEdit(chickenRice); // 180 g chicken × 0.12 + 200 g rice × 0.04 = 29.60, price 120
+    await fixture.whenStable();
+
+    expect(component.cost()).toMatchObject({ cost: 29.6, margin: 75, missing: 0 });
+    expect(component.cost().profit).toBeCloseTo(90.4);
+    expect(el().querySelector('[data-cost-summary]')?.textContent).toContain('Profit ฿90.40 · 75% margin');
+
+    component.form.controls.price.setValue(20);
+    await fixture.whenStable();
+    expect(el().querySelector('[data-cost-summary]')?.textContent).toContain('Loses ฿9.60 on each one');
+  });
+
+  it('uses the cost per piece for bought-in items, and keeps it on save', () => {
+    const water = component.products().find((p) => p.name === 'Bottled Water')!;
+    component.openEdit(water);
+    expect(component.cost()).toMatchObject({ cost: 7, profit: 13, margin: 65 });
+
+    component.form.controls.costPrice.setValue(8);
+    component.save();
+    expect(component.products().find((p) => p.id === water.id)!.costPrice).toBe(8);
+  });
+
+  it('drops the cost per piece when an item switches to a recipe', () => {
+    const water = component.products().find((p) => p.name === 'Bottled Water')!;
+    component.openEdit(water);
+    component.form.controls.trackStock.setValue(false);
+    component.save();
+    expect(component.products().find((p) => p.id === water.id)!.costPrice).toBeNull();
+  });
+
+  it('only asks for an amount when the modifier uses an inventory', () => {
     component.openModCreate();
     expect(component.modForm.controls.ingredientQty.disabled).toBe(true);
 

@@ -20,10 +20,10 @@
       }
 
       <div class="cf-actions">
-        <button type="button" class="cf-btn cf-btn-soft" (click)="confirm.done(false)">
+        <button type="button" class="ui-btn ui-btn--soft" (click)="confirm.done(false)">
           {{ c.cancelText || 'Dismiss' }}
         </button>
-        <button #ok type="button" class="cf-btn {{ tones[c.tone].btn }}" (click)="confirm.done(true)">
+        <button #ok type="button" class="ui-btn {{ tones[c.tone].btn }}" (click)="confirm.done(true)">
           @if (c.confirmIcon) {
             <i class="hgi-stroke {{ c.confirmIcon }}" aria-hidden="true"></i>
           }

@@ -19,6 +19,7 @@ export class StoreService {
     return s;
   });
 
+  readonly storeId = computed(() => this.store().id)
   readonly loaded = computed(() => this.state() !== null);
   readonly currency = computed(() => this.store().currency);
   readonly taxRate = computed(() => this.store().taxRate);
@@ -48,5 +49,6 @@ export class StoreService {
   {
     this.state.set(null);
   }
+
 
 }
