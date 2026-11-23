@@ -1,16 +1,21 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Params, Router } from '@angular/router';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { debounceTime, distinctUntilChanged, finalize, map } from 'rxjs';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { Category } from '../../data/category.modal';
-import { CATEGORIES } from '../../data/categories.mock';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { Category, CategoryStatus } from '../../data/category.modal';
+import { CategoriesService } from '../../data/category.service';
 
-type StatusFilter = 'all' | 'active' | 'inactive';
+type StatusFilter = 'all' | CategoryStatus;
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
+const STATUSES: readonly StatusFilter[] = ['all', 'active', 'inactive'];
 const TONES = [
   'bg-[#00c066]/10 text-[#00994f]',
   'bg-blue-50 text-blue-500',
@@ -26,66 +31,99 @@ const TONES = [
   host: { class: 'block' },
 })
 export class Categories {
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private categoryService = inject(CategoriesService);
 
-  categories = signal<Category[]>(CATEGORIES);
+  // ---------- URL = source of truth: /categories?q=sushi&status=active&page=2 ----------
+  private queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  // ---------- Search, filter, paging ----------
-  search = signal('');
-  status = signal<StatusFilter>('all');
+  /** what the list shows; page is 1-based in the URL, 0-based for the API */
+  readonly query = computed(() => {
+    const p = this.queryParams();
+    const status = p.get('status') as StatusFilter | null;
+    return {
+      search: p.get('q') ?? '',
+      status: status && STATUSES.includes(status) ? status : ('all' as StatusFilter),
+      page: Math.max(0, (Number(p.get('page')) || 1) - 1),
+    };
+  });
+
+  // ---------- Data ----------
+  /** reloads by itself when the query changes; a newer query cancels the older request */
+  readonly list = rxResource({
+    params: () => this.query(),
+    stream: ({ params }) =>
+      this.categoryService.list({
+        page: params.page,
+        size: PAGE_SIZE,
+        search: params.search || undefined,
+        status: params.status === 'all' ? undefined : params.status,
+      }),
+  });
+
+  readonly categories = computed(() => (this.list.hasValue() ? this.list.value().items : []));
+  readonly pagination = computed(() => (this.list.hasValue() ? this.list.value().pagination : null));
+  readonly loading = this.list.isLoading;
+  /** a search or status filter is on */
+  readonly filtered = computed(() => !!this.query().search || this.query().status !== 'all');
+
+  // ---------- Search ----------
+  readonly searchControl = new FormControl(this.query().search, { nonNullable: true });
+
+  /** typing → wait 300ms → update ?q= (the list reloads from the URL) */
+  private searchToUrl = this.searchControl.valueChanges
+    .pipe(
+      map((v) => v.trim()),
+      debounceTime(300),
+      distinctUntilChanged(),
+      takeUntilDestroyed(),
+    )
+    .subscribe((q) => this.setQuery({ q: q || null, page: null }, true));
+
+  // ---------- Status filter ----------
   filterOpen = signal(false);
-  page = signal(1);
   statusOptions: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'All statuses' },
     { value: 'active', label: 'Active' },
     { value: 'inactive', label: 'Inactive' },
   ];
 
-  filtered = computed(() => {
-    const q = this.search().trim().toLowerCase();
-    const s = this.status();
-    return this.categories().filter(
-      (c) =>
-        (s === 'all' || c.active === (s === 'active')) &&
-        (!q || c.name.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)),
-    );
-  });
-  pageCount = computed(() => Math.max(Math.ceil(this.filtered().length / PAGE_SIZE), 1));
-  rows = computed(() => {
-    const start = (Math.min(this.page(), this.pageCount()) - 1) * PAGE_SIZE;
-    return this.filtered().slice(start, start + PAGE_SIZE);
-  });
-  pages = computed(() => Array.from({ length: this.pageCount() }, (_, i) => i + 1));
-
-  onSearch(value: string) {
-    this.search.set(value);
-    this.page.set(1);
-  }
-
   setStatus(value: StatusFilter) {
-    this.status.set(value);
     this.filterOpen.set(false);
-    this.page.set(1);
+    this.setQuery({ status: value === 'all' ? null : value, page: null });
   }
 
-  goTo(p: number) {
-    this.page.set(Math.min(Math.max(p, 1), this.pageCount()));
+  // ---------- Paging ----------
+  /** 0-based page; the first page has no ?page= */
+  goToPage(page: number) {
+    return this.setQuery({ page: page > 0 ? page + 1 : null });
+  }
+
+  /** replaceUrl while typing, so every keystroke isn't a history entry */
+  private setQuery(params: Params, replaceUrl = false) {
+    return this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl,
+    });
   }
 
   // ---------- Avatar ----------
-  /** "M", or "De" when an earlier category already uses "D" (same as the kit) */
+  /** "M", or "De" when an earlier category already uses "D" */
   initials = computed(() => {
     const used = new Set<string>();
-    const map = new Map<number, string>();
+    const labels = new Map<number, string>();
     for (const c of this.categories()) {
       const one = c.name.charAt(0).toUpperCase();
-      const label = used.has(one) ? one + c.name.charAt(1).toLowerCase() : one;
+      labels.set(c.id, used.has(one) ? one + c.name.charAt(1).toLowerCase() : one);
       used.add(one);
-      map.set(c.id, label);
     }
-    return map;
+    return labels;
   });
 
   tone(c: Category) {
@@ -100,21 +138,28 @@ export class Categories {
   form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(50)]],
     description: ['', Validators.maxLength(200)],
-    active: [true],
+    sortOrder: this.fb.control(0, [Validators.required, Validators.min(0)]),
+    isActive: [true],
   });
 
   openCreate() {
     this.editing.set(null);
-    this.form.reset({ name: '', description: '', active: true });
+    this.form.reset({ name: '', description: '', sortOrder: 0, isActive: true });
     this.formOpen.set(true);
   }
 
   openEdit(c: Category) {
     this.editing.set(c);
-    this.form.reset({ name: c.name, description: c.description, active: c.active });
+    this.form.reset({
+      name: c.name,
+      description: c.description ?? '',
+      sortOrder: c.sortOrder ?? 0,
+      isActive: c.isActive,
+    });
     this.formOpen.set(true);
   }
 
+  /** only checks the page on screen; the server must enforce unique names */
   isDuplicate(name: string) {
     const n = name.trim().toLowerCase();
     return this.categories().some((c) => c.name.toLowerCase() === n && c.id !== this.editing()?.id);
@@ -131,24 +176,23 @@ export class Categories {
       return;
     }
 
-    this.saving.set(true);
     const current = this.editing();
-    if (current) {
-      // TODO: PUT /api/categories/{id}
-      this.categories.update((list) =>
-        list.map((c) => (c.id === current.id ? { ...c, ...value } : c)),
-      );
-      this.toast.success('Changes saved', 'The category has been updated.');
-    } else {
-      // TODO: POST /api/categories (use the returned id + createdAt)
-      const id = Math.max(0, ...this.categories().map((c) => c.id)) + 1;
-      const created: Category = { id, ...value, itemCount: 0, createdAt: new Date().toISOString() };
-      this.categories.update((list) => [created, ...list]);
-      this.page.set(1);
-      this.toast.success('Category created', 'The new category is ready to use.');
-    }
-    this.saving.set(false);
-    this.formOpen.set(false);
+    const request = current
+      ? this.categoryService.update(current.id, value)
+      : this.categoryService.create(value);
+
+    this.saving.set(true);
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({
+      next: () => {
+        this.toast.success(
+          current ? 'Category updated' : 'Category created',
+          `${value.name} is ready to use.`,
+        );
+        this.formOpen.set(false);
+        this.list.reload();
+      },
+      error: (e) => this.toast.error('Category not saved', errorMessage(e)),
+    });
   }
 
   // ---------- Delete ----------
@@ -161,8 +205,13 @@ export class Categories {
       confirmIcon: 'hgi-delete-02',
     });
     if (!ok) return;
-    // TODO: DELETE /api/categories/{id}
-    this.categories.update((list) => list.filter((x) => x.id !== c.id));
-    this.toast.success('Category deleted', `${c.name} has been removed.`);
+
+    this.categoryService.delete(c.id).subscribe({
+      next: () => {
+        this.toast.success('Category deleted', `${c.name} has been removed.`);
+        this.list.reload();
+      },
+      error: (e) => this.toast.error('Category not deleted', errorMessage(e)),
+    });
   }
 }

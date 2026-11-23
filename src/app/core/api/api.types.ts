@@ -1,3 +1,5 @@
+import { map } from 'rxjs';
+
 export interface FieldError {
   field: string;
   message: string;
@@ -16,6 +18,16 @@ export interface Pagination {
   totalPages: number;
 }
 
+export interface Page<T> {
+  items: T[];
+  pagination: Pagination;
+}
+
+export interface PageQuery {
+  page: number;
+  size: number;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
@@ -25,6 +37,12 @@ export interface ApiResponse<T> {
     pagination?: Pagination
   };
 }
+
+export const toPage = <T, R>(mapItem: (item: T) => R) =>
+  map((res: ApiResponse<T[]>): Page<R> => ({
+    items: res.data.map(mapItem),
+    pagination: res.meta.pagination!,
+  }));
 
 export class ApiError extends Error {
   constructor(

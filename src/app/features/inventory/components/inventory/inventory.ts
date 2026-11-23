@@ -9,6 +9,7 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { errorMessage } from '../../../../core/api/error-messages';
+import { Pagination } from '../../../../core/api/api.types';
 import { InventoryService } from '../../data/inventory.service';
 import {
   ADJUST_REASONS,
@@ -36,9 +37,9 @@ type KindFilter = 'all' | ItemKind;
 /** picker value, e.g. "ingredient:3" or "product:101" */
 export const itemKey = (i: { kind: ItemKind; id: number }) => `${i.kind}:${i.id}`;
 
-export function stockStatus(i: { onHand: number; reorderLevel: number }): StockStatus {
-  if (i.onHand <= 0) return 'out';
-  return i.onHand <= i.reorderLevel ? 'low' : 'ok';
+export function stockStatus(i: { stockQty: number; reorderLevel: number }): StockStatus {
+  if (i.stockQty <= 0) return 'out';
+  return i.stockQty <= i.reorderLevel ? 'low' : 'ok';
 }
 
 const fromIngredient = (i: Ingredient): StockItem => ({ kind: 'ingredient', ...i, cost: i.costPerUnit });
@@ -78,9 +79,9 @@ export function stockInCost(item: StockItem | undefined, qty: number | null, pai
   // 4 decimals, like ingredients.cost_per_unit and stock_movements.unit_cost
   const round4 = (n: number) => Math.round(n * 10000) / 10000;
   const unitCost = round4(paid / qty);
-  const onHand = Math.max(0, item.onHand);
+  const inStock = Math.max(0, item.stockQty);
   // stock already on hand keeps its old cost, the new delivery adds its own
-  const newCost = round4(onHand > 0 && now > 0 ? (onHand * now + qty * (paid / qty)) / (onHand + qty) : paid / qty);
+  const newCost = round4(inStock > 0 && now > 0 ? (inStock * now + qty * (paid / qty)) / (inStock + qty) : paid / qty);
   if (now > 0 && (unitCost > now * 2 || unitCost < now / 2)) {
     return {
       warn: true,
@@ -95,7 +96,7 @@ export function stockInCost(item: StockItem | undefined, qty: number | null, pai
     unitCost,
     newCost,
     text: `${baht(unitCost)}${per} on this delivery. ` +
-      (now > 0 && onHand > 0
+      (now > 0 && inStock > 0
         ? `Average cost becomes ${baht(newCost)}${per} (now ${baht(now)}).`
         : `Cost becomes ${baht(newCost)}${per}.`),
   };
@@ -125,7 +126,12 @@ export class Inventory implements OnInit {
   baht = baht;
   abs = Math.abs;
 
-  ingredients = this.inventory.ingredients;
+  /** one page of ingredients from GET /api/v1/ingredients */
+  readonly pageSize = 20;
+  ingredients = signal<Ingredient[]>([]);
+  pagination = signal<Pagination | null>(null);
+  loading = signal(false);
+  loadFailed = signal(false);
   boughtIn = signal<BoughtInItem[]>(BOUGHT_IN);
   movements = signal<Movement[]>(MOVEMENTS);
 
@@ -151,9 +157,30 @@ export class Inventory implements OnInit {
   ];
 
   ngOnInit() {
-    this.inventory.load().subscribe({
-      error: (e) => this.toast.error("Couldn't load ingredients", errorMessage(e)),
-    });
+    this.loadIngredients(0);
+  }
+
+  /** loads one page of ingredients; with no page given, reloads the current one */
+  loadIngredients(page = this.pagination()?.page ?? 0) {
+    this.loading.set(true);
+    this.loadFailed.set(false);
+    this.inventory
+      .list({ page, size: this.pageSize })
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: ({ items, pagination }) => {
+          // deleting the last row of the last page leaves that page empty: step back one
+          if (items.length === 0 && page > 0) return this.loadIngredients(page - 1);
+          this.ingredients.set(items);
+          this.pagination.set(pagination);
+        },
+        error: () => this.loadFailed.set(true),
+      });
+  }
+
+  /** local change, for the mocked Stock In / Adjust (no stock-movement API yet) */
+  private patchIngredient(id: number, patch: Partial<Ingredient>) {
+    this.ingredients.update((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   }
 
   // ---------- Derived ----------
@@ -175,16 +202,16 @@ export class Inventory implements OnInit {
   lowStock = computed(() =>
     this.allItems()
       .filter((i) => stockStatus(i) !== 'ok')
-      .sort((a, b) => a.onHand / a.reorderLevel - b.onHand / b.reorderLevel),
+      .sort((a, b) => a.stockQty / a.reorderLevel - b.stockQty / b.reorderLevel),
   );
 
   stats = computed(() => {
-    const out = this.lowStock().filter((i) => i.onHand <= 0).length;
+    const out = this.lowStock().filter((i) => i.stockQty <= 0).length;
     return [
       {
         label: 'Items Tracked',
         value: this.allItems().length,
-        hint: `${this.ingredients().length} ingredients · ${this.boughtIn().length} bought-in`,
+        hint: `${this.pagination()?.totalElements ?? 0} ingredients · ${this.boughtIn().length} bought-in`,
         icon: 'hgi-package',
       },
       { label: 'Low Stock', value: this.lowStock().length - out, hint: '', icon: 'hgi-alert-02' },
@@ -270,6 +297,7 @@ export class Inventory implements OnInit {
       next: (i) => {
         this.toast.success(editing ? 'Ingredient updated' : 'Ingredient added', i.name);
         this.ingredientOpen.set(false);
+        this.loadIngredients();
       },
       error: (e) => this.toast.error('Ingredient not saved', errorMessage(e)),
     });
@@ -284,7 +312,10 @@ export class Inventory implements OnInit {
     });
     if (!ok) return;
     this.inventory.delete(item.id).subscribe({
-      next: () => this.toast.success('Ingredient deleted', `${item.name} has been removed.`),
+      next: () => {
+        this.toast.success('Ingredient deleted', `${item.name} has been removed.`);
+        this.loadIngredients();
+      },
       error: (e) => this.toast.error('Ingredient not deleted', errorMessage(e)),
     });
   }
@@ -327,7 +358,7 @@ export class Inventory implements OnInit {
     // TODO: POST /api/stock-movements/stock-in with unitCost; the API keeps the average cost
     this.record(item!, 'stock_in', quantity!, note.trim(), unitCost);
     if (target && newCost != null) {
-      if (target.kind === 'ingredient') this.inventory.setCost(target.id, newCost);
+      if (target.kind === 'ingredient') this.patchIngredient(target.id, { costPerUnit: newCost });
       else this.boughtIn.update((l) => l.map((p) => (p.id === target.id ? { ...p, costPrice: newCost } : p)));
     }
     this.stockInOpen.set(false);
@@ -362,7 +393,7 @@ export class Inventory implements OnInit {
   adjustDiff(): number | null {
     const { item, quantity } = this.adjustForm.getRawValue();
     const it = item ? this.byKey().get(item) : undefined;
-    return it && quantity != null ? quantity - it.onHand : null;
+    return it && quantity != null ? quantity - it.stockQty : null;
   }
 
   saveAdjust() {
@@ -387,12 +418,12 @@ export class Inventory implements OnInit {
   private record(key: string, type: MovementType, change: number, note: string, unitCost?: number) {
     const item = this.byKey().get(key);
     if (!item) return;
-    const balance = item.onHand + change;
-    const setQty = <T extends { id: number; onHand: number }>(list: T[]) =>
-      list.map((i) => (i.id === item.id ? { ...i, onHand: balance } : i));
+    const balance = item.stockQty + change;
+    const setQty = <T extends { id: number; stockQty: number }>(list: T[]) =>
+      list.map((i) => (i.id === item.id ? { ...i, stockQty: balance } : i));
 
     // TODO: ingredients get their balance from the stock-movement API once it exists
-    if (item.kind === 'ingredient') this.inventory.setOnHand(item.id, balance);
+    if (item.kind === 'ingredient') this.patchIngredient(item.id, { stockQty: balance });
     else this.boughtIn.update(setQty);
 
     this.movements.update((list) => [

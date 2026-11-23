@@ -1,18 +1,8 @@
 /** ERD units: g | ml | pcs */
 export type StockUnit = 'g' | 'ml' | 'pcs';
 
+/** GET/POST/PUT /api/v1/ingredients (pos-api IngredientResponse), used as is */
 export interface Ingredient {
-  id: number;
-  name: string;
-  sku: string;
-  unit: StockUnit;
-  onHand: number;
-  reorderLevel: number;
-  costPerUnit: number;
-}
-
-/** GET/POST/PUT /api/v1/ingredients response (pos-api IngredientResponse) */
-export interface IngredientResponse {
   id: number;
   storeId: number;
   storeName: string;
@@ -44,7 +34,7 @@ export interface BoughtInItem {
   name: string;
   sku: string;
   category: string;
-  onHand: number;
+  stockQty: number;
   reorderLevel: number;
   /** products.cost_price: what one piece costs to buy; null = not set */
   costPrice: number | null;
@@ -59,7 +49,7 @@ export interface StockItem {
   name: string;
   sku: string;
   unit: StockUnit;
-  onHand: number;
+  stockQty: number;
   reorderLevel: number;
   /** cost of 1 unit (ingredients.cost_per_unit / products.cost_price); null or 0 = not set */
   cost: number | null;
