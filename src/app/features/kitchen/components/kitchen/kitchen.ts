@@ -1,12 +1,17 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { OrderTypeLabelPipe } from '../../../../shared/pipes/order-type-label.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
-import { mockTickets, Ticket, TicketStatus } from '../../data/kitchen.mock';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { Ticket, TicketStatus } from '../../data/kitchen.model';
+import { KitchenService } from '../../data/kitchen.service';
 import { OrderType } from '../../../../shared/enums/order-type';
 
 const PRIORITY_AFTER = 8 * 60_000; // preparing longer than this → priority
+/** new tickets show up without a refresh */
+const REFRESH_EVERY = 15_000;
 
 @Component({
   selector: 'app-kitchen',
@@ -17,9 +22,16 @@ const PRIORITY_AFTER = 8 * 60_000; // preparing longer than this → priority
 })
 export class Kitchen {
   private toast = inject(ToastService);
+  private kitchenService = inject(KitchenService);
 
   now = signal(Date.now());
-  tickets = signal<Ticket[]>(mockTickets(Date.now()));
+  /** GET /api/v1/kitchen-ticket */
+  readonly board$ = rxResource({ stream: () => this.kitchenService.board() });
+  tickets = computed(() => (this.board$.hasValue() ? this.board$.value() : []));
+  loading = this.board$.isLoading;
+  /** ticket ids waiting for the API, so a double tap doesn't move a ticket twice */
+  busy = signal<Set<number>>(new Set());
+
   filter = signal<OrderType | 'all'>('all');
   filters: (OrderType | 'all')[] = ['all', 'dine_in', 'takeaway', 'delivery'];
 
@@ -41,16 +53,31 @@ export class Kitchen {
     for (const t of this.tickets()) {
       if (f === 'all' || t.type === f) board[t.status].push(t);
     }
+    // marked priority first, then oldest (the API's order)
+    for (const list of Object.values(board))
+      list.sort((a, b) => Number(b.flagged) - Number(a.flagged));
+    // newest served first in Completed
+    board.completed.sort((a, b) => (b.servedAt ?? 0) - (a.servedAt ?? 0));
     return board;
   });
 
   constructor() {
-    const id = setInterval(() => this.now.set(Date.now()), 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(id));
+    const clock = setInterval(() => this.now.set(Date.now()), 1000);
+    const refresh = setInterval(() => {
+      if (!this.board$.isLoading() && !this.busy().size) this.board$.reload();
+    }, REFRESH_EVERY);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      clearInterval(refresh);
+    });
   }
 
+  /** marked by staff, or cooking for too long */
   isPriority(t: Ticket) {
-    return t.status === 'preparing' && this.now() - (t.startedAt ?? t.createdAt) >= PRIORITY_AFTER;
+    return (
+      t.flagged ||
+      (t.status === 'preparing' && this.now() - (t.startedAt ?? t.createdAt) >= PRIORITY_AFTER)
+    );
   }
 
   timer(t: Ticket): string {
@@ -79,20 +106,57 @@ export class Kitchen {
   }
 
   start(t: Ticket) {
-    this.update(t.id, { status: 'preparing', startedAt: Date.now() });
+    this.move(t, 'preparing');
   }
 
   markReady(t: Ticket) {
-    this.update(t.id, { status: 'ready' });
-    this.toast.success('Order ready', 'Front of house has been told it is ready to serve.');
+    this.move(t, 'ready', () =>
+      this.toast.success('Order ready', 'Front of house has been told it is ready to serve.'),
+    );
   }
 
   bump(t: Ticket) {
-    this.update(t.id, { status: 'completed', servedAt: Date.now() });
+    this.move(t, 'completed');
   }
 
-  private update(id: string, patch: Partial<Ticket>) {
-    // TODO: PATCH /api/kitchen-tickets/{id}
-    this.tickets.update((list) => list.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  toggleFlag(t: Ticket) {
+    if (this.busy().has(t.id)) return;
+    this.setBusy(t.id, true);
+    this.kitchenService.setPriority(t.id, !t.flagged).subscribe({
+      next: (saved) => this.replace(saved),
+      error: (e) => this.fail(t, e),
+    });
+  }
+
+  private move(t: Ticket, status: TicketStatus, done?: () => void) {
+    if (this.busy().has(t.id)) return;
+    this.setBusy(t.id, true);
+    this.kitchenService.move(t.id, status).subscribe({
+      next: (saved) => {
+        this.replace(saved);
+        done?.();
+      },
+      error: (e) => this.fail(t, e),
+    });
+  }
+
+  private replace(saved: Ticket) {
+    this.setBusy(saved.id, false);
+    this.board$.update((list) => list?.map((x) => (x.id === saved.id ? saved : x)));
+  }
+
+  private fail(t: Ticket, e: unknown) {
+    this.setBusy(t.id, false);
+    this.toast.error('Ticket not updated', errorMessage(e));
+    this.board$.reload();
+  }
+
+  private setBusy(id: number, on: boolean) {
+    this.busy.update((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 }

@@ -1,13 +1,18 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { ADMIN_ROLE_ID, CURRENT_USER_ID } from '../../data/users.mock';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { StaffUser } from '../../data/user.modal';
 import { StaffStore } from '../../data/staff.store';
+import { StaffService } from '../../data/staff.service';
+import { ApiError } from '../../../../core/api/api.types';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { applyFieldErrors } from '../../../../core/api/form-errors';
+import { finalize, Observable } from 'rxjs';
 import { clock, formatWhen } from '../../data/when';
 import { generatePassword, PASSWORD_RULES } from '../../password';
 import { Roles } from '../roles/roles';
@@ -17,7 +22,6 @@ export type StaffTab = 'staff' | 'roles' | 'activity';
 type StatusFilter = '' | 'active' | 'locked' | 'disabled';
 
 const PAGE_SIZE = 10;
-const CASHIER_ROLE_ID = 3;
 const TONES = [
   'bg-[#00c066]/10 text-[#00994f]',
   'bg-blue-50 text-blue-500',
@@ -32,13 +36,41 @@ const USERNAME = /^[a-z0-9._-]{3,30}$/;
   templateUrl: './users.html',
   host: { class: 'block' },
 })
-export class Users {
+export class Users implements OnInit {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private auth = inject(AuthService);
+  private staffService = inject(StaffService);
   store = inject(StaffStore);
+  /** waiting for pos-api */
+  busy = signal(false);
 
-  meId = CURRENT_USER_ID;
+  ngOnInit() {
+    this.store.load();
+  }
+
+  /** a call to pos-api; the saved user goes in the list, errors become a toast */
+  private act(call: Observable<StaffUser>, failTitle: string, done: (u: StaffUser) => void) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    call.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: (u) => {
+        this.store.putUser(u);
+        done(u);
+      },
+      error: (e) => this.toast.error(failTitle, errorMessage(e)),
+    });
+  }
+
+  /** a new person starts with the first role that isn't Admin */
+  private defaultRoleId() {
+    const admin = this.store.adminRoleId();
+    return this.store.roles().find((r) => r.id !== admin)?.id ?? admin ?? 0;
+  }
+
+  /** the signed-in user, who can't disable or remove their own account */
+  meId = computed(() => this.auth.user()?.id ?? null);
   when = formatWhen;
   clock = clock;
 
@@ -126,13 +158,13 @@ export class Users {
       confirmIcon: 'hgi-square-unlock-02',
     });
     if (!ok) return;
-    // TODO: POST /api/v1/users/{id}/unlock
-    this.store.updateUser(u.id, { lockedUntil: null, failedAttempts: 0 });
-    this.toast.success('Account unlocked', `${u.name} can sign in again.`);
+    this.act(this.staffService.unlock(u.id), 'Account not unlocked', () =>
+      this.toast.success('Account unlocked', `${u.name} can sign in again.`),
+    );
   }
 
   async disable(u: StaffUser) {
-    if (u.id === this.meId) {
+    if (u.id === this.meId()) {
       this.toast.error('Not allowed', 'You cannot disable your own account.');
       return;
     }
@@ -151,15 +183,16 @@ export class Users {
       confirmIcon: 'hgi-user-block-01',
     });
     if (!ok) return;
-    // TODO: POST /api/v1/users/{id}/disable (server revokes their refresh tokens)
-    this.store.updateUser(u.id, { status: 'disabled' });
-    this.toast.warning('Account disabled', `${u.name} can no longer sign in.`);
+    // pos-api also signs them out everywhere
+    this.act(this.staffService.disable(u.id), 'Account not disabled', () =>
+      this.toast.warning('Account disabled', `${u.name} can no longer sign in.`),
+    );
   }
 
   enable(u: StaffUser) {
-    // TODO: POST /api/v1/users/{id}/enable
-    this.store.updateUser(u.id, { status: 'active' });
-    this.toast.success('Account enabled', `${u.name} can sign in again.`);
+    this.act(this.staffService.enable(u.id), 'Account not enabled', () =>
+      this.toast.success('Account enabled', `${u.name} can sign in again.`),
+    );
   }
 
   // ---------- Create / edit ----------
@@ -171,7 +204,7 @@ export class Users {
     name: ['', [Validators.required, Validators.maxLength(80)]],
     username: ['', [Validators.required, Validators.pattern(USERNAME)]],
     email: ['', [Validators.required, Validators.email]],
-    roleId: this.fb.control<number>(CASHIER_ROLE_ID),
+    roleId: this.fb.control<number>(0, Validators.min(1)),
     password: ['', PASSWORD_RULES],
   });
 
@@ -181,7 +214,13 @@ export class Users {
 
   openCreate() {
     this.editing.set(null);
-    this.form.reset({ name: '', username: '', email: '', roleId: CASHIER_ROLE_ID, password: '' });
+    this.form.reset({
+      name: '',
+      username: '',
+      email: '',
+      roleId: this.defaultRoleId(),
+      password: '',
+    });
     this.form.controls.password.enable();
     this.showPassword.set(false);
     this.formOpen.set(true);
@@ -193,7 +232,7 @@ export class Users {
       name: u.name,
       username: u.username,
       email: u.email,
-      roleId: u.roleIds[0] ?? CASHIER_ROLE_ID,
+      roleId: u.roleIds[0] ?? this.defaultRoleId(),
       password: '',
     });
     this.form.controls.password.disable(); // passwords change through "Reset password"
@@ -244,33 +283,49 @@ export class Users {
       this.form.controls.email.setErrors({ duplicate: true });
       return;
     }
-    if (current) {
-      if (this.store.isLastAdmin(current) && raw.roleId !== ADMIN_ROLE_ID) {
-        this.toast.error(
-          'Keep one admin',
-          'At least one active admin is needed to manage the system.',
-        );
-        return;
-      }
-      // TODO: PUT /api/v1/users/{id}
-      this.store.updateUser(current.id, value);
-      this.toast.success('Changes saved', 'The staff account has been updated.');
-    } else {
-      // TODO: POST /api/v1/users { ...value, password: raw.password } (server should force a change on first sign-in)
-      const id = Math.max(0, ...this.store.users().map((u) => u.id)) + 1;
-      const user: StaffUser = {
-        id,
-        ...value,
-        status: 'active',
-        lockedUntil: null,
-        failedAttempts: 0,
-        lastLoginAt: null,
-      };
-      this.store.users.update((list) => [user, ...list]);
-      this.page.set(1);
-      this.toast.success('User created', 'The new staff account is ready.');
+    if (current && this.store.isLastAdmin(current) && raw.roleId !== this.store.adminRoleId()) {
+      this.toast.error(
+        'Keep one admin',
+        'At least one active admin is needed to manage the system.',
+      );
+      return;
     }
-    this.formOpen.set(false);
+    const request = {
+      name: value.name,
+      username: value.username,
+      email: value.email,
+      roleId: raw.roleId,
+    };
+    if (this.busy()) return;
+    this.busy.set(true);
+    (current
+      ? this.staffService.update(current.id, request)
+      : this.staffService.create({ ...request, password: raw.password })
+    )
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (saved) => {
+          this.store.putUser(saved);
+          if (current) this.toast.success('Changes saved', 'The staff account has been updated.');
+          else {
+            this.page.set(1);
+            this.toast.success('User created', 'The new staff account is ready.');
+          }
+          this.formOpen.set(false);
+        },
+        error: (e) => {
+          if (e instanceof ApiError && e.code === 'USERNAME_TAKEN') {
+            this.form.controls.username.setErrors({ duplicate: true });
+            return;
+          }
+          if (e instanceof ApiError && e.code === 'EMAIL_TAKEN') {
+            this.form.controls.email.setErrors({ duplicate: true });
+            return;
+          }
+          applyFieldErrors(this.form, e);
+          this.toast.error('Staff not saved', errorMessage(e));
+        },
+      });
   }
 
   // ---------- Reset password ----------
@@ -298,15 +353,21 @@ export class Users {
       return;
     }
     const u = this.resetting();
-    // TODO: POST /api/v1/users/{id}/reset-password (also clears the lock)
-    if (u) this.store.updateUser(u.id, { lockedUntil: null, failedAttempts: 0 });
-    this.resetOpen.set(false);
-    this.toast.info('Password reset', `A new password has been set for ${u?.name}.`);
+    if (!u) return;
+    // also lifts a lock
+    this.act(
+      this.staffService.resetPassword(u.id, this.resetForm.getRawValue().password),
+      'Password not reset',
+      () => {
+        this.resetOpen.set(false);
+        this.toast.info('Password reset', `A new password has been set for ${u.name}.`);
+      },
+    );
   }
 
   // ---------- Delete ----------
   async remove(u: StaffUser) {
-    if (u.id === this.meId) return;
+    if (u.id === this.meId()) return;
     if (this.store.isLastAdmin(u)) {
       this.toast.error('Keep one admin', 'Add another admin before deleting this one.');
       return;
@@ -318,9 +379,17 @@ export class Users {
       cancelText: 'Dismiss',
       confirmIcon: 'hgi-delete-02',
     });
-    if (!ok) return;
-    // TODO: DELETE /api/v1/users/{id}
-    this.store.users.update((list) => list.filter((x) => x.id !== u.id));
-    this.toast.success('Staff deleted', `${u.name} no longer has access.`);
+    if (!ok || this.busy()) return;
+    this.busy.set(true);
+    this.staffService
+      .remove(u.id)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: () => {
+          this.store.removeUser(u.id);
+          this.toast.success('Staff deleted', `${u.name} no longer has access.`);
+        },
+        error: (e) => this.toast.error('Staff not deleted', errorMessage(e)),
+      });
   }
 }

@@ -1,8 +1,8 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Modal } from '../../../../shared/components/modal/modal';
-import { AUDIT_ACTIONS, AUDIT_LOGS } from '../../data/users.mock';
-import { AuditAction, AuditLog } from '../../data/user.modal';
+import { AUDIT_ACTIONS, AuditAction, AuditLog } from '../../data/user.modal';
 import { formatWhen, isoDay } from '../../data/when';
+import { StaffService } from '../../data/staff.service';
 
 type ResultFilter = '' | 'ok' | 'fail';
 
@@ -12,9 +12,32 @@ type ResultFilter = '' | 'ok' | 'fail';
   templateUrl: './activity-log.html',
   host: { class: 'block' },
 })
-export class ActivityLog {
-  // TODO: GET /api/v1/audit-logs with these filters as query params (server-side paging)
-  logs = signal<AuditLog[]>(AUDIT_LOGS);
+export class ActivityLog implements OnInit {
+  private staffService = inject(StaffService);
+
+  /** GET /api/v1/audit-logs: the newest entries, filtered here */
+  logs = signal<AuditLog[]>([]);
+  loading = signal(false);
+  loadFailed = signal(false);
+
+  ngOnInit() {
+    this.load();
+  }
+
+  load() {
+    this.loading.set(true);
+    this.loadFailed.set(false);
+    this.staffService.auditLogs().subscribe({
+      next: (logs) => {
+        this.logs.set(logs);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.loadFailed.set(true);
+      },
+    });
+  }
   actions = AUDIT_ACTIONS;
   actionOptions = Object.entries(AUDIT_ACTIONS).map(([value, a]) => ({
     value: value as AuditAction,

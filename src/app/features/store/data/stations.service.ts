@@ -16,6 +16,12 @@ export class StationsService {
   private readonly list = signal<Station[]>([]);
   readonly stations = this.list.asReadonly();
 
+  options(): Observable<Station[]> {
+    return this.http
+      .get<ApiResponse<Station[]>>(`${this.api}/station/options?storeId=${this.storeId}`)
+      .pipe(map(({ data }) => data));
+  }
+
   load(): Observable<Station[]> {
     const params = new HttpParams().set('storeId', this.storeId);
     return this.http.get<ApiResponse<Station[]>>(`${this.api}/station`, { params }).pipe(

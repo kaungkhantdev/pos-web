@@ -1,5 +1,4 @@
-import { TAX_PERCENT } from './orders.mock';
-import { Order, OrderLine } from './order.model';
+import { Order, OrderLine, TAX_PERCENT } from './order.model';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -9,9 +8,11 @@ export function lineTotal(l: OrderLine) {
   return (l.price + extra) * l.qty;
 }
 
-/** prices include VAT, so the total is the sum of the lines */
+/** the total pos-api worked out (after discount); otherwise the sum of the lines, void ones left out */
 export function orderTotal(o: Order) {
-  return o.lines.reduce((s, l) => s + lineTotal(l), 0);
+  return (
+    o.total ?? o.lines.filter((l) => l.status !== 'void').reduce((s, l) => s + lineTotal(l), 0)
+  );
 }
 
 export function vatIncluded(total: number) {

@@ -13,8 +13,13 @@
         }
       </defs>
       @for (s of segments(); track s.id) {
-        <path [attr.d]="s.path" [attr.fill]="'url(#' + s.id + ')'" [attr.stroke]="'url(#' + s.id + ')'"
-              stroke-width="10" stroke-linejoin="round" />
+        <path
+          [attr.d]="s.path"
+          [attr.fill]="'url(#' + s.id + ')'"
+          [attr.stroke]="'url(#' + s.id + ')'"
+          stroke-width="10"
+          stroke-linejoin="round"
+        />
       }
     </svg>
     <div class="absolute inset-0 flex flex-col items-center justify-center">

@@ -6,20 +6,305 @@ import { Inventory, stockInCost, stockStatus } from './inventory';
 import { StoreService } from '../../../../core/store/store.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { ToastService } from '../../../../core/notify/toast.service';
-import { INGREDIENTS } from '../../data/inventory.mock';
-import { Ingredient } from '../../data/inventory.modal';
+import {
+  BoughtInItem,
+  Ingredient,
+  ItemKind,
+  Movement,
+  MovementType,
+} from '../../data/inventory.modal';
+
+// ---------- fixtures ----------
+const INGREDIENTS: Ingredient[] = [
+  {
+    id: 1,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Chicken Breast',
+    sku: 'SKU-0119',
+    unit: 'g',
+    stockQty: 800,
+    reorderLevel: 5000,
+    costPerUnit: 0.12,
+  },
+  {
+    id: 2,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Green Tea Leaves',
+    sku: 'SKU-0231',
+    unit: 'g',
+    stockQty: 300,
+    reorderLevel: 1200,
+    costPerUnit: 1.2,
+  },
+  {
+    id: 3,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Coffee Beans',
+    sku: 'SKU-0087',
+    unit: 'g',
+    stockQty: 500,
+    reorderLevel: 1500,
+    costPerUnit: 0.8,
+  },
+  {
+    id: 4,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Salmon Fillet',
+    sku: 'SKU-0142',
+    unit: 'g',
+    stockQty: 3600,
+    reorderLevel: 2000,
+    costPerUnit: 0.65,
+  },
+  {
+    id: 5,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Cooking Oil',
+    sku: 'SKU-0154',
+    unit: 'ml',
+    stockQty: 4000,
+    reorderLevel: 6000,
+    costPerUnit: 0.06,
+  },
+  {
+    id: 6,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Jasmine Rice',
+    sku: 'SKU-0150',
+    unit: 'g',
+    stockQty: 18000,
+    reorderLevel: 10000,
+    costPerUnit: 0.04,
+  },
+  {
+    id: 7,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Coconut Milk',
+    sku: 'SKU-0164',
+    unit: 'ml',
+    stockQty: 0,
+    reorderLevel: 2000,
+    costPerUnit: 0.06,
+  },
+  {
+    id: 8,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Rice Noodles',
+    sku: 'SKU-0151',
+    unit: 'g',
+    stockQty: 6000,
+    reorderLevel: 3000,
+    costPerUnit: 0.05,
+  },
+  {
+    id: 9,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Shrimp',
+    sku: 'SKU-0143',
+    unit: 'g',
+    stockQty: 2400,
+    reorderLevel: 1500,
+    costPerUnit: 0.4,
+  },
+  {
+    id: 10,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Eggs',
+    sku: 'SKU-0170',
+    unit: 'pcs',
+    stockQty: 90,
+    reorderLevel: 30,
+    costPerUnit: 4.5,
+  },
+  {
+    id: 11,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Cheddar Cheese',
+    sku: 'SKU-0175',
+    unit: 'g',
+    stockQty: 1800,
+    reorderLevel: 1000,
+    costPerUnit: 0.45,
+  },
+  {
+    id: 12,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Thai Chili',
+    sku: 'SKU-0180',
+    unit: 'g',
+    stockQty: 700,
+    reorderLevel: 300,
+    costPerUnit: 0.1,
+  },
+  {
+    id: 13,
+    storeId: 1,
+    storeName: 'Main Store',
+    name: 'Fresh Milk',
+    sku: 'SKU-0102',
+    unit: 'ml',
+    stockQty: 8000,
+    reorderLevel: 4000,
+    costPerUnit: 0.05,
+  },
+];
+
+const BOUGHT_IN: BoughtInItem[] = [
+  {
+    id: 101,
+    name: 'Bottled Water',
+    sku: 'SKU-0320',
+    category: 'Drinks',
+    stockQty: 48,
+    reorderLevel: 24,
+    costPrice: 7,
+  },
+  {
+    id: 102,
+    name: 'Coke (can)',
+    sku: 'SKU-0321',
+    category: 'Drinks',
+    stockQty: 9,
+    reorderLevel: 24,
+    costPrice: 12,
+  },
+  {
+    id: 103,
+    name: 'Mango Sticky Rice (pre-made)',
+    sku: 'SKU-0330',
+    category: 'Desserts',
+    stockQty: 0,
+    reorderLevel: 6,
+    costPrice: 45,
+  },
+  {
+    id: 104,
+    name: 'Ice Cream Cup',
+    sku: 'SKU-0331',
+    category: 'Desserts',
+    stockQty: 14,
+    reorderLevel: 10,
+    costPrice: 25,
+  },
+];
+
+const m = (
+  id: number,
+  itemKind: ItemKind,
+  itemId: number,
+  type: MovementType,
+  change: number,
+  balance: number,
+  by: string,
+  at: string,
+  ref: { orderNo?: string; note?: string; unitCost?: number } = {},
+): Movement => ({ id, itemKind, itemId, type, change, balance, by, at, ...ref });
+
+const MOVEMENTS: Movement[] = [
+  m(7, 'product', 102, 'sale', -2, 9, 'Cashier 1', '2026-07-07T12:31:00', { orderNo: 'ORD-1042' }),
+  m(6, 'ingredient', 1, 'sale', -400, 800, 'Cashier 1', '2026-07-07T12:31:00', {
+    orderNo: 'ORD-1042',
+  }),
+  m(5, 'product', 103, 'sale', -1, 0, 'Cashier 1', '2026-07-07T12:05:00', { orderNo: 'ORD-1040' }),
+  m(4, 'product', 101, 'stock_in', 48, 48, 'Admin', '2026-07-07T09:30:00', {
+    note: 'Supplier delivery',
+  }),
+  m(3, 'ingredient', 4, 'stock_in', 2000, 3600, 'Admin', '2026-07-07T09:12:00', {
+    note: 'Supplier delivery',
+    unitCost: 0.65,
+  }),
+  m(2, 'product', 104, 'adjustment', -2, 14, 'Somchai K.', '2026-07-06T21:10:00', {
+    note: 'Expired',
+  }),
+  m(1, 'ingredient', 3, 'adjustment', -250, 500, 'Admin', '2026-07-06T18:40:00', {
+    note: 'Stock count correction',
+  }),
+];
+
+const REASON_KEY: Record<string, string> = {
+  Damaged: 'damaged',
+  Expired: 'expired',
+  'Stock count correction': 'count_correction',
+};
+/** a fixture movement as pos-api sends it */
+const apiMovement = (m: Movement) => ({
+  id: m.id,
+  itemKind: m.itemKind,
+  itemId: m.itemId,
+  itemName: 'x',
+  type: m.type,
+  change: m.change,
+  balance: m.balance,
+  unitCost: m.unitCost ?? null,
+  reason: m.type === 'adjustment' ? (REASON_KEY[m.note ?? ''] ?? 'count_correction') : m.type,
+  note: m.type === 'adjustment' ? null : (m.note ?? null),
+  orderNo: m.orderNo ?? null,
+  by: m.by,
+  at: m.at,
+});
+/** pos-api's answer to Stock In / Adjust */
+const change = (
+  itemKind: ItemKind,
+  itemId: number,
+  type: MovementType,
+  qty: number,
+  balance: number,
+  unitCost: number | null,
+  reason: string,
+  note: string | null,
+  cost: number | null,
+) => ({
+  data: {
+    movement: {
+      id: 999,
+      itemKind,
+      itemId,
+      itemName: 'x',
+      type,
+      change: qty,
+      balance,
+      unitCost,
+      reason,
+      note,
+      orderNo: null,
+      by: 'Admin',
+      at: new Date().toISOString(),
+    },
+    stockQty: balance,
+    cost,
+  },
+});
 
 const API = '/api/v1';
 const isList = (r: HttpRequest<unknown>) =>
-  r.method === 'GET' && r.url === `${API}/ingredients` && r.params.get('storeId') === '1';
+  r.method === 'GET' && r.url === `${API}/ingredient` && r.params.get('storeId') === '1';
 /** the API's paged response: items in data, page numbers in meta.pagination */
 const pageOf = (items: Ingredient[]) => ({
   data: items,
   meta: { pagination: { page: 0, size: 20, totalElements: items.length, totalPages: 1 } },
 });
 const oatMilk: Ingredient = {
-  id: 99, storeId: 1, storeName: 'Main Store', name: 'Oat Milk', sku: 'SKU-0300',
-  unit: 'ml', stockQty: 5000, reorderLevel: 2000, costPerUnit: 0.08,
+  id: 99,
+  storeId: 1,
+  storeName: 'Main Store',
+  name: 'Oat Milk',
+  sku: 'SKU-0300',
+  unit: 'ml',
+  stockQty: 5000,
+  reorderLevel: 2000,
+  costPerUnit: 0.08,
 };
 
 describe('Inventory', () => {
@@ -51,6 +336,17 @@ describe('Inventory', () => {
     fixture = TestBed.createComponent(Inventory);
     component = fixture.componentInstance;
     flushList(INGREDIENTS);
+    http
+      .expectOne(`${API}/stock/bought-in?storeId=1`)
+      .flush({ data: BOUGHT_IN.map((i) => ({ ...i })) });
+    http
+      .expectOne((r) => r.url === `${API}/stock/movements`)
+      .flush({
+        data: MOVEMENTS.map(apiMovement),
+        meta: {
+          pagination: { page: 0, size: 100, totalElements: MOVEMENTS.length, totalPages: 1 },
+        },
+      });
     await fixture.whenStable();
   });
 
@@ -84,6 +380,29 @@ describe('Inventory', () => {
     component.stockInForm.patchValue({ quantity: 24, note: 'Supplier delivery' });
     component.saveStockIn();
 
+    const req = http.expectOne(`${API}/stock/stock-in`);
+    expect(req.request.body).toEqual({
+      storeId: 1,
+      itemKind: 'product',
+      itemId: coke.id,
+      quantity: 24,
+      paid: null,
+      note: 'Supplier delivery',
+    });
+    req.flush(
+      change(
+        'product',
+        coke.id,
+        'stock_in',
+        24,
+        coke.stockQty + 24,
+        null,
+        'stock_in',
+        'Supplier delivery',
+        12,
+      ),
+    );
+
     expect(component.boughtIn().find((i) => i.id === coke.id)!.stockQty).toBe(coke.stockQty + 24);
     const m = component.movements()[0];
     expect(component.movements().length).toBe(before + 1);
@@ -104,6 +423,29 @@ describe('Inventory', () => {
     component.openAdjust(eggs);
     component.adjustForm.patchValue({ quantity: eggs.stockQty - 6, reason: 'damaged' });
     component.saveAdjust();
+
+    const req = http.expectOne(`${API}/stock/adjust`);
+    expect(req.request.body).toEqual({
+      storeId: 1,
+      itemKind: 'ingredient',
+      itemId: eggs.id,
+      countedQty: eggs.stockQty - 6,
+      reason: 'damaged',
+      note: null,
+    });
+    req.flush(
+      change(
+        'ingredient',
+        eggs.id,
+        'adjustment',
+        -6,
+        eggs.stockQty - 6,
+        null,
+        'damaged',
+        null,
+        4.5,
+      ),
+    );
 
     expect(component.ingredients().find((i) => i.id === eggs.id)!.stockQty).toBe(eggs.stockQty - 6);
     expect(component.movements()[0]).toMatchObject({
@@ -149,7 +491,7 @@ describe('Inventory', () => {
     });
     component.saveIngredient();
 
-    const req = http.expectOne(`${API}/ingredients`);
+    const req = http.expectOne(`${API}/ingredient`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       name: 'Oat Milk',
@@ -173,7 +515,7 @@ describe('Inventory', () => {
     component.addIngredient();
     component.saveIngredient();
     expect(component.ingredientOpen()).toBe(true);
-    http.expectNone(`${API}/ingredients`);
+    http.expectNone(`${API}/ingredient`);
   });
 
   it('edits ingredient details without sending stock', async () => {
@@ -183,7 +525,7 @@ describe('Inventory', () => {
     component.ingredientForm.patchValue({ name: 'Free-range Eggs', reorderLevel: 40 });
     component.saveIngredient();
 
-    const req = http.expectOne(`${API}/ingredients/${eggs.id}`);
+    const req = http.expectOne(`${API}/ingredient/${eggs.id}`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
       name: 'Free-range Eggs',
@@ -192,7 +534,11 @@ describe('Inventory', () => {
       reorderLevel: 40,
       costPerUnit: eggs.cost,
     });
-    const saved = { ...INGREDIENTS.find((i) => i.id === eggs.id)!, name: 'Free-range Eggs', reorderLevel: 40 };
+    const saved = {
+      ...INGREDIENTS.find((i) => i.id === eggs.id)!,
+      name: 'Free-range Eggs',
+      reorderLevel: 40,
+    };
     req.flush({ data: saved });
     flushList(INGREDIENTS.map((i) => (i.id === saved.id ? saved : i)));
     await fixture.whenStable();
@@ -208,12 +554,16 @@ describe('Inventory', () => {
     const eggs = component.ingredientItems().find((i) => i.name === 'Eggs')!;
 
     await component.removeIngredient(eggs);
-    http
-      .expectOne(`${API}/ingredients/${eggs.id}`)
-      .flush(
-        { error: { code: 'INGREDIENT_IN_USE', message: 'it is used in a product recipe', details: [] } },
-        { status: 409, statusText: 'Conflict' },
-      );
+    http.expectOne(`${API}/ingredient/${eggs.id}`).flush(
+      {
+        error: {
+          code: 'INGREDIENT_IN_USE',
+          message: 'it is used in a product recipe',
+          details: [],
+        },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
 
     expect(error).toHaveBeenCalled();
     expect(component.ingredients().some((i) => i.id === eggs.id)).toBe(true);
@@ -224,7 +574,7 @@ describe('Inventory', () => {
     const chili = component.ingredientItems().find((i) => i.name === 'Thai Chili')!;
 
     await component.removeIngredient(chili);
-    const req = http.expectOne(`${API}/ingredients/${chili.id}`);
+    const req = http.expectOne(`${API}/ingredient/${chili.id}`);
     expect(req.request.method).toBe('DELETE');
     req.flush({ data: null });
     flushList(INGREDIENTS.filter((i) => i.id !== chili.id));
@@ -238,7 +588,10 @@ describe('Inventory', () => {
     const req = http.expectOne(isList);
     expect(req.request.params.get('page')).toBe('1');
     expect(req.request.params.get('size')).toBe('20');
-    req.flush({ data: [oatMilk], meta: { pagination: { page: 1, size: 20, totalElements: 21, totalPages: 2 } } });
+    req.flush({
+      data: [oatMilk],
+      meta: { pagination: { page: 1, size: 20, totalElements: 21, totalPages: 2 } },
+    });
     await fixture.whenStable();
 
     expect(rowNames()).toEqual(['Oat Milk']);
@@ -272,13 +625,17 @@ describe('Inventory', () => {
     component.loadIngredients();
     flushList(INGREDIENTS.map((i, n) => (n === 0 ? { ...i, costPerUnit: 0 } : i)));
     await fixture.whenStable();
-    const chicken = [...el().querySelectorAll('[role=tabpanel] tbody tr')].find((r) => r.textContent!.includes('Chicken Breast'))!;
+    const chicken = [...el().querySelectorAll('[role=tabpanel] tbody tr')].find((r) =>
+      r.textContent!.includes('Chicken Breast'),
+    )!;
     expect(chicken.textContent).toContain('Not set');
   });
 
   it('works out the cost per unit from the bill total on Stock In', () => {
     const chicken = component.ingredientItems().find((i) => i.name === 'Chicken Breast')!; // 800 g at ฿0.12
-    expect(stockInCost(chicken, null, null)!.text).toContain('keep the current cost of ฿0.12 per g');
+    expect(stockInCost(chicken, null, null)!.text).toContain(
+      'keep the current cost of ฿0.12 per g',
+    );
     expect(stockInCost(chicken, null, 650)!.text).toContain('Enter the quantity');
 
     const ok = stockInCost(chicken, 5000, 650)!;
@@ -298,11 +655,22 @@ describe('Inventory', () => {
     component.openStockIn(chicken);
     component.stockInForm.patchValue({ quantity: 5000, paid: 650 });
     await fixture.whenStable();
-    expect(el().querySelector('#inPaidHint')?.textContent).toContain('Average cost becomes ฿0.1286 per g');
+    expect(el().querySelector('#inPaidHint')?.textContent).toContain(
+      'Average cost becomes ฿0.1286 per g',
+    );
 
     component.saveStockIn();
+    const req = http.expectOne(`${API}/stock/stock-in`);
+    expect(req.request.body.paid).toBe(650);
+    req.flush(
+      change('ingredient', chicken.id, 'stock_in', 5000, 5800, 0.13, 'stock_in', null, 0.1286),
+    );
 
-    expect(component.movements()[0]).toMatchObject({ type: 'stock_in', change: 5000, unitCost: 0.13 });
+    expect(component.movements()[0]).toMatchObject({
+      type: 'stock_in',
+      change: 5000,
+      unitCost: 0.13,
+    });
     expect(component.ingredients().find((i) => i.id === chicken.id)!.costPerUnit).toBe(0.1286);
   });
 
@@ -311,6 +679,11 @@ describe('Inventory', () => {
     component.openStockIn(coke);
     component.stockInForm.patchValue({ quantity: 24 });
     component.saveStockIn();
+    http
+      .expectOne(`${API}/stock/stock-in`)
+      .flush(
+        change('product', coke.id, 'stock_in', 24, coke.stockQty + 24, null, 'stock_in', null, 12),
+      );
 
     expect(component.movements()[0].unitCost).toBeUndefined();
     expect(component.boughtIn().find((i) => i.id === coke.id)!.costPrice).toBe(12);
@@ -319,7 +692,9 @@ describe('Inventory', () => {
   it('shows the bulk price under Cost per Unit', async () => {
     component.addIngredient();
     await fixture.whenStable();
-    expect(el().querySelector('#ingCostHint')?.textContent).toContain('a 1 kg pack for ฿120 is 0.12');
+    expect(el().querySelector('#ingCostHint')?.textContent).toContain(
+      'a 1 kg pack for ฿120 is 0.12',
+    );
 
     component.ingredientForm.patchValue({ unit: 'ml', costPerUnit: 0.05 });
     await fixture.whenStable();

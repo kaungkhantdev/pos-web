@@ -18,21 +18,23 @@ import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { OrderTypeLabelPipe } from '../../../../shared/pipes/order-type-label.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { OrderService, toOrder } from '../../data/order.service';
+import { lineTotal, orderMoney, vatIncluded } from '../../data/order-money';
 import {
+  KitchenTicket,
+  Order,
   PAY_METHODS,
+  PayMethod,
+  Payment,
   RECEIPT_PRINTER,
   REFUND_REASONS,
   STATUS_STYLE,
   TICKET_STYLE,
   TYPE_ICON,
-} from '../../data/orders.mock';
-import { lineTotal, orderMoney, vatIncluded } from '../../data/order-money';
-import { KitchenTicket, Order, PayMethod, Payment } from '../../data/order.model';
+} from '../../data/order.model';
 
 type RefundKind = 'full' | 'partial';
-
-// TODO: from AuthService (the signed-in manager) and a PIN check on the server
-const CURRENT_STAFF = 'Somchai K.';
 
 const hhmm = (iso: string) => {
   const d = new Date(iso);
@@ -53,6 +55,10 @@ export class OrderDetail {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private orderService = inject(OrderService);
+
+  /** a void or refund is waiting for the API */
+  busy = signal(false);
 
   /** stays set while the panel slides out, so the content doesn't vanish */
   order = input<Order | null>(null);
@@ -76,7 +82,7 @@ export class OrderDetail {
     const o = this.order();
     return o ? orderMoney(o) : null;
   });
-  vat = computed(() => vatIncluded(this.money()?.total ?? 0));
+  vat = computed(() => this.order()?.tax ?? vatIncluded(this.money()?.total ?? 0));
 
   private panel = viewChild<ElementRef<HTMLElement>>('panel');
   private closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
@@ -163,16 +169,20 @@ export class OrderDetail {
       confirmText: 'Void order',
       confirmIcon: 'hgi-cancel-circle',
     });
-    if (!ok) return;
-    // TODO: POST /api/orders/{id}/void
-    this.changed.emit({
-      ...o,
-      status: 'voided',
-      closedAt: new Date().toISOString(),
-      tickets: o.tickets.map((k) => ({ ...k, status: 'voided' })),
+    if (!ok || o.key == null || this.busy()) return;
+    this.busy.set(true);
+    this.orderService.voidOrder(o.key, 'Voided from the Orders screen').subscribe({
+      next: (saved) => {
+        this.busy.set(false);
+        this.changed.emit(toOrder(saved));
+        this.toast.success('Order voided', `#${o.id} was cancelled.`);
+        this.focusSoon(() => this.closeBtn()?.nativeElement);
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.toast.error('Order not voided', errorMessage(e));
+      },
     });
-    this.toast.success('Order voided', `#${o.id} was cancelled.`);
-    this.focusSoon(() => this.closeBtn()?.nativeElement);
   }
 
   // ---------- Refund ----------
@@ -185,7 +195,6 @@ export class OrderDetail {
     method: 'cash' as PayMethod,
     reason: '',
     note: '',
-    pin: '',
   });
   private refundValue = toSignal(this.refundForm.valueChanges, {
     initialValue: this.refundForm.getRawValue(),
@@ -207,7 +216,6 @@ export class OrderDetail {
       method: last?.method ?? 'cash',
       reason: '',
       note: '',
-      pin: '',
     });
     this.refundError.set('');
     this.refundOpen.set(true);
@@ -232,31 +240,30 @@ export class OrderDetail {
       );
     }
     if (!v.reason) return this.fail('Choose a reason for the refund.', 'reason');
-    if (!/^\d{4}$/.test(v.pin)) return this.fail('Enter the 4-digit manager PIN.', 'pin');
+    if (o.key == null || this.busy()) return;
 
-    // TODO: POST /api/orders/{id}/refunds { amount, method, reason, note, managerPin }
-    const refund: Payment = {
-      method: v.method,
-      amount: -amount,
-      reason: v.reason,
-      note: v.note.trim() || undefined,
-      approvedBy: CURRENT_STAFF,
-      at: new Date().toISOString(),
-      by: CURRENT_STAFF,
-    };
-    const next: Order = { ...o, payments: [...o.payments, refund] };
-    next.status = orderMoney(next).refundable > 0 ? 'part_refunded' : 'refunded';
-    this.changed.emit(next);
-
-    this.refundOpen.set(false);
-    this.toast.success(
-      'Refund recorded',
-      `฿${amount.toLocaleString('en-US')} refunded by ${PAY_METHODS[v.method].label.toLowerCase()} for #${o.id}.`,
-    );
-    this.focusSoon(() => this.refundBtn()?.nativeElement ?? this.closeBtn()?.nativeElement);
+    this.busy.set(true);
+    this.orderService
+      .refund(o.key, { amount, method: v.method, reason: v.reason, note: v.note.trim() || null })
+      .subscribe({
+        next: (saved) => {
+          this.busy.set(false);
+          this.changed.emit(toOrder(saved));
+          this.refundOpen.set(false);
+          this.toast.success(
+            'Refund recorded',
+            `฿${amount.toLocaleString('en-US')} refunded by ${PAY_METHODS[v.method].label.toLowerCase()} for #${o.id}.`,
+          );
+          this.focusSoon(() => this.refundBtn()?.nativeElement ?? this.closeBtn()?.nativeElement);
+        },
+        error: (e) => {
+          this.busy.set(false);
+          this.refundError.set(errorMessage(e));
+        },
+      });
   }
 
-  private fail(msg: string, field: 'amount' | 'reason' | 'pin') {
+  private fail(msg: string, field: 'amount' | 'reason') {
     this.refundError.set(msg);
     this.formEl()?.querySelector<HTMLElement>(`[formControlName="${field}"]`)?.focus();
   }

@@ -4,8 +4,11 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { StaffStore } from '../../data/staff.store';
-import { CUSTOM_BADGES, PERMISSION_GROUPS, PERMISSIONS } from '../../data/users.mock';
-import { PermissionGroup, Role } from '../../data/user.modal';
+import { StaffService } from '../../data/staff.service';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { ApiError } from '../../../../core/api/api.types';
+import { finalize, switchMap } from 'rxjs';
+import { PERMISSION_GROUP_LABELS, PermissionGroup, Role } from '../../data/user.modal';
 
 @Component({
   selector: 'app-roles',
@@ -17,14 +20,22 @@ export class Roles {
   private fb = inject(FormBuilder).nonNullable;
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private staffService = inject(StaffService);
   store = inject(StaffStore);
+  saving = signal(false);
 
-  permissions = PERMISSIONS;
+  /** GET /api/v1/permissions */
+  permissions = this.store.permissions;
   systemTip = "Built-in roles can't be deleted";
-  groups = PERMISSION_GROUPS.map((g) => ({
-    ...g,
-    items: PERMISSIONS.filter((p) => p.group === g.id),
-  }));
+  /** checkboxes grouped by permissions.resource, in the API's order */
+  groups = computed(() => {
+    const ids = [...new Set(this.permissions().map((p) => p.group))];
+    return ids.map((id) => ({
+      id,
+      label: PERMISSION_GROUP_LABELS[id] ?? id.charAt(0).toUpperCase() + id.slice(1),
+      items: this.permissions().filter((p) => p.group === id),
+    }));
+  });
 
   // ---------- Editor ----------
   editorOpen = signal(false);
@@ -45,7 +56,7 @@ export class Roles {
 
   /** 'all' | 'some' | 'none' ticked in a group, for the "Select all" box */
   groupState(group: PermissionGroup): 'all' | 'some' | 'none' {
-    const items = PERMISSIONS.filter((p) => p.group === group);
+    const items = this.permissions().filter((p) => p.group === group);
     const n = items.filter((p) => this.picked().has(p.id)).length;
     return n === 0 ? 'none' : n === items.length ? 'all' : 'some';
   }
@@ -59,7 +70,9 @@ export class Roles {
   }
 
   toggleGroup(group: PermissionGroup) {
-    const ids = PERMISSIONS.filter((p) => p.group === group).map((p) => p.id);
+    const ids = this.permissions()
+      .filter((p) => p.group === group)
+      .map((p) => p.id);
     const selectAll = this.groupState(group) !== 'all';
     this.picked.update((s) => {
       const next = new Set(s);
@@ -106,24 +119,36 @@ export class Roles {
       return;
     }
     // keep the catalogue order
-    const permissionIds = PERMISSIONS.map((p) => p.id).filter((id) => this.picked().has(id));
-    const value = { name, description: raw.description.trim(), permissionIds };
-
-    if (current) {
-      // TODO: PUT /api/v1/roles/{id}
-      this.store.roles.update((list) =>
-        list.map((r) => (r.id === current.id ? { ...r, ...value } : r)),
-      );
-    } else {
-      // TODO: POST /api/v1/roles
-      const roles = this.store.roles();
-      const id = Math.max(0, ...roles.map((r) => r.id)) + 1;
-      const custom = roles.filter((r) => !r.isSystem).length;
-      const badge = CUSTOM_BADGES[custom % CUSTOM_BADGES.length];
-      this.store.roles.update((list) => [...list, { id, isSystem: false, badge, ...value }]);
-    }
-    this.editorOpen.set(false);
-    this.toast.success('Role saved', `${name} has been saved.`);
+    const permissionIds = this.permissions()
+      .map((p) => p.id)
+      .filter((id) => this.picked().has(id));
+    const description = raw.description.trim();
+    if (this.saving()) return;
+    this.saving.set(true);
+    (current
+      ? this.staffService.updateRole(current.id, name, description, permissionIds)
+      : this.staffService.createRole(name, description, permissionIds)
+    )
+      .pipe(
+        // the list again, so badges and counts stay right
+        switchMap(() => this.staffService.roles()),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: (roles) => {
+          this.store.setRoles(roles);
+          this.editorOpen.set(false);
+          this.toast.success('Role saved', `${name} has been saved.`);
+        },
+        error: (e) => {
+          if (e instanceof ApiError && e.code === 'ROLE_NAME_TAKEN') {
+            this.form.controls.name.setErrors({ duplicate: true });
+            this.form.controls.name.markAsTouched();
+            return;
+          }
+          this.toast.error('Role not saved', errorMessage(e));
+        },
+      });
   }
 
   // ---------- Delete ----------
@@ -145,8 +170,12 @@ export class Roles {
       confirmIcon: 'hgi-delete-02',
     });
     if (!ok) return;
-    // TODO: DELETE /api/v1/roles/{id}
-    this.store.roles.update((list) => list.filter((x) => x.id !== r.id));
-    this.toast.success('Role deleted', `${r.name} has been removed.`);
+    this.staffService.deleteRole(r.id).subscribe({
+      next: () => {
+        this.store.roles.update((list) => list.filter((x) => x.id !== r.id));
+        this.toast.success('Role deleted', `${r.name} has been removed.`);
+      },
+      error: (e) => this.toast.error('Role not deleted', errorMessage(e)),
+    });
   }
 }

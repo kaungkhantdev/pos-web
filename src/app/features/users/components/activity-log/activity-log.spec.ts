@@ -1,19 +1,49 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { isoDay } from '../../data/when';
 import { ActivityLog } from './activity-log';
+import { AUDIT_LOGS } from '../../testing/staff.fixtures';
+
+const API = '/api/v1';
+/** the fixtures as pos-api sends them */
+const apiLogs = AUDIT_LOGS.map((l) => ({
+  id: l.id,
+  at: l.at.toISOString(),
+  actorId: null,
+  actor: l.actor,
+  action: l.action,
+  targetType: l.targetType ?? null,
+  target: l.target ?? null,
+  success: l.success,
+  ip: l.ip,
+  userAgent: l.userAgent,
+  detail: l.detail,
+}));
 
 describe('ActivityLog', () => {
   let component: ActivityLog;
   let fixture: ComponentFixture<ActivityLog>;
+  let http: HttpTestingController;
   const el = () => fixture.nativeElement as HTMLElement;
   const rows = () => el().querySelectorAll<HTMLElement>('tr[data-log-row]');
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [ActivityLog] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [ActivityLog],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ActivityLog);
     component = fixture.componentInstance;
+    TestBed.tick();
+    const req = http.expectOne((r) => r.url === `${API}/audit-logs`);
+    expect(req.request.params.get('size')).toBe('200');
+    req.flush({ data: apiLogs });
     await fixture.whenStable();
   });
+
+  afterEach(() => http.verify());
 
   it('shows every entry until filtered', () => {
     expect(rows().length).toBe(10);
@@ -30,7 +60,7 @@ describe('ActivityLog', () => {
     expect(rows()[0].textContent).toContain('Failed sign-in');
 
     component.clearFilters();
-    component.action.set('price_change');
+    component.action.set('staff_change');
     await fixture.whenStable();
     expect(rows().length).toBe(2);
   });

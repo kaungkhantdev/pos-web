@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { CategorySale } from '../../data/dashboard.mock';
+import { CategorySale } from '../../data/dashboard.model';
 import { DecimalPipe } from '@angular/common';
 
 const C = 80,

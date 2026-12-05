@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { debounceTime, distinctUntilChanged, finalize, map, Observable, of } from 'rxjs';
 import { Router } from '@angular/router';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
@@ -7,15 +8,19 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
-import { mockTables, SECTIONS, STATUS_STYLE } from '../../data/tables.mock';
-import { DiningTable, Section, TableStatus } from '../../data/table.modal';
+import { errorMessage } from '../../../../core/api/error-messages';
+import { ApiError } from '../../../../core/api/api.types';
+import { CustomerService } from '../../../customers/data/customer.service';
+import { Customer } from '../../../customers/data/customer.modal';
+import { TableService } from '../../data/table.service';
+import { DiningTable, Section, SECTIONS, STATUS_STYLE, TableStatus } from '../../data/table.modal';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const baht = (n: number) => '฿' + n.toLocaleString('en-US');
 
 @Component({
   selector: 'app-tables',
-  imports: [ReactiveFormsModule, DecimalPipe, HeaderTools, Modal, BahtPipe],
+  imports: [ReactiveFormsModule, HeaderTools, Modal, BahtPipe],
   templateUrl: './tables.html',
   styleUrl: './tables.css',
   host: { class: 'block' },
@@ -25,17 +30,40 @@ export class Tables {
   private router = inject(Router);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
+  private tableService = inject(TableService);
+  private customerService = inject(CustomerService);
 
   sections = SECTIONS;
   style = STATUS_STYLE;
 
   now = signal(Date.now());
-  tables = signal<DiningTable[]>(mockTables(Date.now()));
+  /** GET /api/v1/dining-table: the whole floor, reloaded after every action */
+  readonly floorPlan = rxResource({ stream: () => this.tableService.floor() });
+  tables = computed(() => (this.floorPlan.hasValue() ? this.floorPlan.value() : []));
+  loading = this.floorPlan.isLoading;
   section = signal<Section>('main_hall');
+  /** a table action is waiting for the API */
+  busy = signal(false);
 
   constructor() {
     const id = setInterval(() => this.now.set(Date.now()), 30_000);
     inject(DestroyRef).onDestroy(() => clearInterval(id));
+  }
+
+  /** runs a table action, then reloads the floor; errors become a toast */
+  private act<T>(call: Observable<T>, done: (result: T) => void, failTitle: string) {
+    if (this.busy()) return;
+    this.busy.set(true);
+    call.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: (result) => {
+        done(result);
+        this.floorPlan.reload();
+      },
+      error: (e) => {
+        this.toast.error(failTitle, errorMessage(e));
+        this.floorPlan.reload();
+      },
+    });
   }
 
   // ---------- Derived ----------
@@ -107,15 +135,14 @@ export class Tables {
     this.router.navigate(['/pos'], { queryParams: { table: t.name } });
   }
 
+  /** a table with an unpaid order can't be freed: take payment or move the order first */
   async markFree() {
     const t = this.billHolder();
-    if (!t) return;
+    if (!t || this.hasBill()) return;
     const message =
       t.status === 'reserved'
         ? `The reservation for ${t.reservation?.name} at ${t.reservation?.time} will be cancelled.`
-        : t.bill
-          ? `The open bill of ${baht(t.bill)} will be closed. Only do this once it has been paid.`
-          : `${t.name} will be marked as available.`;
+        : `${t.name} will be marked as available.`;
     const ok = await this.confirm.ask({
       title: `Free table ${t.name}?`,
       message,
@@ -124,20 +151,14 @@ export class Tables {
       tone: 'warning',
     });
     if (!ok) return;
-    // TODO: POST /api/tables/{id}/free
-    const freeIds = new Set([
-      t.id,
-      ...this.tables()
-        .filter((x) => x.mergedInto === t.id)
-        .map((x) => x.id),
-    ]);
-    this.tables.update((list) => list.map((x) => (freeIds.has(x.id) ? this.cleared(x) : x)));
-    this.actionsOpen.set(false);
-    this.toast.success('Table freed', `${t.name} is now available.`);
-  }
-
-  private cleared(t: DiningTable): DiningTable {
-    return { id: t.id, name: t.name, seats: t.seats, section: t.section, status: 'available' };
+    this.act(
+      this.tableService.free(t.id),
+      () => {
+        this.actionsOpen.set(false);
+        this.toast.success('Table freed', `${t.name} is now available.`);
+      },
+      'Table not freed',
+    );
   }
 
   // ---------- Transfer ----------
@@ -155,24 +176,17 @@ export class Tables {
     const toId = this.transferTo();
     if (!from || toId === null) return;
     const to = this.byId().get(toId)!;
-    // TODO: POST /api/tables/{from.id}/transfer { toTableId }
-    this.tables.update((list) =>
-      list.map((x) => {
-        if (x.id === from.id) return this.cleared(x);
-        if (x.id === toId)
-          return {
-            ...x,
-            status: from.status,
-            bill: from.bill,
-            guests: from.guests,
-            seatedAt: from.seatedAt,
-          };
-        if (x.mergedInto === from.id) return { ...x, mergedInto: toId };
-        return x;
-      }),
+    this.act(
+      this.tableService.transfer(from.id, toId),
+      () => {
+        this.transferOpen.set(false);
+        this.toast.success(
+          'Table transferred',
+          `The order has moved from ${from.name} to ${to.name}.`,
+        );
+      },
+      'Table not transferred',
     );
-    this.transferOpen.set(false);
-    this.toast.success('Table transferred', `The order has moved from ${from.name} to ${to.name}.`);
   }
 
   // ---------- Merge ----------
@@ -195,21 +209,18 @@ export class Tables {
   merge() {
     const ids = this.mergeIds();
     if (ids.length < 2) return;
-    const [hostId, ...rest] = ids; // first picked holds the shared bill
-    const host = this.byId().get(hostId)!;
-    const guests = ids.reduce((s, id) => s + (this.byId().get(id)?.guests ?? 0), 0);
-    const seatedAt = Math.min(...ids.map((id) => this.byId().get(id)?.seatedAt ?? Date.now()));
-    // TODO: POST /api/tables/merge { hostTableId, tableIds }
-    this.tables.update((list) =>
-      list.map((x) => {
-        if (x.id === hostId) return { ...x, bill: this.mergeTotal(), guests, seatedAt };
-        if (rest.includes(x.id)) return { ...x, status: 'occupied', bill: 0, mergedInto: hostId };
-        if (x.mergedInto && rest.includes(x.mergedInto)) return { ...x, mergedInto: hostId };
-        return x;
-      }),
+    const host = this.byId().get(ids[0])!; // first picked holds the shared bill
+    this.act(
+      this.tableService.merge(ids),
+      () => {
+        this.mergeOpen.set(false);
+        this.toast.success(
+          'Tables merged',
+          `The selected tables now share one bill on ${host.name}.`,
+        );
+      },
+      'Tables not merged',
     );
-    this.mergeOpen.set(false);
-    this.toast.success('Tables merged', `The selected tables now share one bill on ${host.name}.`);
   }
 
   // ---------- Split ----------
@@ -227,8 +238,8 @@ export class Tables {
     this.splitOpen.set(true);
   }
 
+  /** split bills are worked out here; each guest then pays through Split payment (flowchart 05) */
   printSplit() {
-    // TODO: POST /api/orders/{id}/split
     this.splitOpen.set(false);
     this.toast.info('Printing bills', 'Split bills have been sent to the printer.');
   }
@@ -265,14 +276,85 @@ export class Tables {
       this.addForm.controls.name.setErrors({ duplicate: true });
       return;
     }
-    // TODO: POST /api/tables
-    const id = Math.max(0, ...this.tables().map((t) => t.id)) + 1;
-    this.tables.update((list) => [
-      ...list,
-      { id, name: clean, seats: seats!, section, status: 'available' },
-    ]);
-    this.section.set(section);
-    this.addOpen.set(false);
-    this.toast.success('Table added', 'The new table is now on the floor plan.');
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.tableService
+      .create({ name: clean, seats: seats!, section })
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: () => {
+          this.section.set(section);
+          this.addOpen.set(false);
+          this.toast.success('Table added', 'The new table is now on the floor plan.');
+          this.floorPlan.reload();
+        },
+        error: (e) => {
+          if (e instanceof ApiError && e.code === 'TABLE_NAME_EXISTS') {
+            this.addForm.controls.name.setErrors({ duplicate: true });
+            return;
+          }
+          this.toast.error('Table not added', errorMessage(e));
+        },
+      });
+  }
+
+  // ---------- Reserve ----------
+  reserveOpen = signal(false);
+  /** local date-time, e.g. 2026-12-05T18:30 */
+  reserveAt = signal('');
+  reserveCustomer = signal<Customer | null>(null);
+  readonly customerSearch = signal('');
+  private customerQuery = toSignal(
+    toObservable(this.customerSearch).pipe(
+      map((v) => v.trim()),
+      debounceTime(250),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
+  /** search by name or phone once something is typed */
+  readonly customerMatches = rxResource({
+    params: () => (this.reserveOpen() ? this.customerQuery() : undefined),
+    stream: ({ params }) =>
+      params
+        ? this.customerService.list({ page: 0, size: 8, search: params }).pipe(map((p) => p.items))
+        : of([] as Customer[]),
+  });
+
+  openReserve() {
+    const t = this.selected();
+    if (!t || t.status !== 'available') return;
+    // default: the next half hour, today
+    const d = new Date(Date.now() + 30 * 60_000);
+    d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    this.reserveAt.set(
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    );
+    this.reserveCustomer.set(null);
+    this.customerSearch.set('');
+    this.actionsOpen.set(false);
+    this.reserveOpen.set(true);
+  }
+
+  canReserve = computed(
+    () =>
+      !!this.reserveCustomer() &&
+      !!this.reserveAt() &&
+      new Date(this.reserveAt()).getTime() > this.now(),
+  );
+
+  reserve() {
+    const t = this.selected();
+    const customer = this.reserveCustomer();
+    if (!t || !customer || !this.canReserve()) return;
+    this.act(
+      this.tableService.reserve(t.id, this.reserveAt(), customer.id),
+      () => {
+        this.reserveOpen.set(false);
+        this.toast.success('Table reserved', `${t.name} is held for ${customer.fullName}.`);
+      },
+      'Table not reserved',
+    );
   }
 }

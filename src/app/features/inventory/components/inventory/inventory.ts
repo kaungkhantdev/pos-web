@@ -10,28 +10,27 @@ import { ToastService } from '../../../../core/notify/toast.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { errorMessage } from '../../../../core/api/error-messages';
 import { Pagination } from '../../../../core/api/api.types';
-import { InventoryService } from '../../data/inventory.service';
+import { InventoryService, StockChange } from '../../data/inventory.service';
 import {
   ADJUST_REASONS,
-  BOUGHT_IN,
-  ITEM_KINDS,
-  MOVEMENT_TYPES,
-  MOVEMENTS,
-  STOCK_STATUS,
-} from '../../data/inventory.mock';
-import {
   AdjustReason,
   BoughtInItem,
   Ingredient,
+  ITEM_KINDS,
   ItemKind,
   Movement,
+  MOVEMENT_TYPES,
   MovementType,
+  STOCK_STATUS,
   StockItem,
   StockStatus,
   StockUnit,
 } from '../../data/inventory.modal';
 
 type Tab = 'stock' | 'movements' | 'lowstock';
+
+/** Movement History shows the newest ones */
+const MOVEMENTS_SHOWN = 100;
 type KindFilter = 'all' | ItemKind;
 
 /** picker value, e.g. "ingredient:3" or "product:101" */
@@ -42,8 +41,17 @@ export function stockStatus(i: { stockQty: number; reorderLevel: number }): Stoc
   return i.stockQty <= i.reorderLevel ? 'low' : 'ok';
 }
 
-const fromIngredient = (i: Ingredient): StockItem => ({ kind: 'ingredient', ...i, cost: i.costPerUnit });
-const fromBoughtIn = (p: BoughtInItem): StockItem => ({ kind: 'product', unit: 'pcs', ...p, cost: p.costPrice });
+const fromIngredient = (i: Ingredient): StockItem => ({
+  kind: 'ingredient',
+  ...i,
+  cost: i.costPerUnit,
+});
+const fromBoughtIn = (p: BoughtInItem): StockItem => ({
+  kind: 'product',
+  unit: 'pcs',
+  ...p,
+  cost: p.costPrice,
+});
 
 /** unit costs can be small (฿0.12 per g), so up to 4 decimals */
 export const baht = (n: number, maxDecimals = 4) =>
@@ -62,32 +70,41 @@ export interface StockInCost {
 }
 
 /** what a Stock In with a price does to the item's cost per unit */
-export function stockInCost(item: StockItem | undefined, qty: number | null, paid: number | null): StockInCost | null {
+export function stockInCost(
+  item: StockItem | undefined,
+  qty: number | null,
+  paid: number | null,
+): StockInCost | null {
   if (!item) return null;
   const per = perUnit(item.unit);
   const now = item.cost ?? 0;
   if (paid == null) {
     return {
       warn: false,
-      text: now > 0
-        ? `Leave empty to keep the current cost of ${baht(now)}${per}.`
-        : 'Add what you paid so recipe costs and profit stay right.',
+      text:
+        now > 0
+          ? `Leave empty to keep the current cost of ${baht(now)}${per}.`
+          : 'Add what you paid so recipe costs and profit stay right.',
     };
   }
-  if (!qty || qty <= 0) return { warn: false, text: `Enter the quantity to work out the cost${per}.` };
+  if (!qty || qty <= 0)
+    return { warn: false, text: `Enter the quantity to work out the cost${per}.` };
 
   // 4 decimals, like ingredients.cost_per_unit and stock_movements.unit_cost
   const round4 = (n: number) => Math.round(n * 10000) / 10000;
   const unitCost = round4(paid / qty);
   const inStock = Math.max(0, item.stockQty);
   // stock already on hand keeps its old cost, the new delivery adds its own
-  const newCost = round4(inStock > 0 && now > 0 ? (inStock * now + qty * (paid / qty)) / (inStock + qty) : paid / qty);
+  const newCost = round4(
+    inStock > 0 && now > 0 ? (inStock * now + qty * (paid / qty)) / (inStock + qty) : paid / qty,
+  );
   if (now > 0 && (unitCost > now * 2 || unitCost < now / 2)) {
     return {
       warn: true,
       unitCost,
       newCost,
-      text: `${baht(unitCost)}${per} is ${unitCost > now ? 'far more' : 'far less'} than the usual ${baht(now)}. ` +
+      text:
+        `${baht(unitCost)}${per} is ${unitCost > now ? 'far more' : 'far less'} than the usual ${baht(now)}. ` +
         `Check the quantity is in ${item.unit} and the total is for this delivery only.`,
     };
   }
@@ -95,7 +112,8 @@ export function stockInCost(item: StockItem | undefined, qty: number | null, pai
     warn: false,
     unitCost,
     newCost,
-    text: `${baht(unitCost)}${per} on this delivery. ` +
+    text:
+      `${baht(unitCost)}${per} on this delivery. ` +
       (now > 0 && inStock > 0
         ? `Average cost becomes ${baht(newCost)}${per} (now ${baht(now)}).`
         : `Cost becomes ${baht(newCost)}${per}.`),
@@ -115,8 +133,6 @@ export class Inventory implements OnInit {
   private confirm = inject(ConfirmService);
   private inventory = inject(InventoryService);
 
-  private userName = 'Somchai K.'; // TODO: from AuthService
-
   types = MOVEMENT_TYPES;
   kinds = ITEM_KINDS;
   statuses = STOCK_STATUS;
@@ -132,8 +148,12 @@ export class Inventory implements OnInit {
   pagination = signal<Pagination | null>(null);
   loading = signal(false);
   loadFailed = signal(false);
-  boughtIn = signal<BoughtInItem[]>(BOUGHT_IN);
-  movements = signal<Movement[]>(MOVEMENTS);
+  /** GET /api/v1/stock/bought-in */
+  boughtIn = signal<BoughtInItem[]>([]);
+  /** GET /api/v1/stock/movements: the newest ones */
+  movements = signal<Movement[]>([]);
+  /** Stock In / Adjust waiting for pos-api */
+  savingStock = signal(false);
 
   tab = signal<Tab>('stock');
   tabs: { key: Tab; label: string }[] = [
@@ -158,6 +178,19 @@ export class Inventory implements OnInit {
 
   ngOnInit() {
     this.loadIngredients(0);
+    this.loadStock();
+  }
+
+  /** bought-in items and the movement history */
+  loadStock() {
+    this.inventory.boughtIn().subscribe({
+      next: (items) => this.boughtIn.set(items),
+      error: (e) => this.toast.error("Couldn't load bought-in items", errorMessage(e)),
+    });
+    this.inventory.movements({ page: 0, size: MOVEMENTS_SHOWN }).subscribe({
+      next: ({ items }) => this.movements.set(items),
+      error: (e) => this.toast.error("Couldn't load the movement history", errorMessage(e)),
+    });
   }
 
   /** loads one page of ingredients; with no page given, reloads the current one */
@@ -178,7 +211,7 @@ export class Inventory implements OnInit {
       });
   }
 
-  /** local change, for the mocked Stock In / Adjust (no stock-movement API yet) */
+  /** the stock and cost pos-api returned after a Stock In / Adjust */
   private patchIngredient(id: number, patch: Partial<Ingredient>) {
     this.ingredients.update((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   }
@@ -240,7 +273,10 @@ export class Inventory implements OnInit {
     reorderLevel: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
     costPerUnit: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
     /** create only: saved as a stock_in movement, not editable afterwards */
-    openingStock: this.fb.control<number | null>(null, [Validators.min(0), Validators.pattern(/^\d+$/)]),
+    openingStock: this.fb.control<number | null>(null, [
+      Validators.min(0),
+      Validators.pattern(/^\d+$/),
+    ]),
   });
   private ingredientValue = toSignal(this.ingredientForm.valueChanges, {
     initialValue: this.ingredientForm.getRawValue(),
@@ -251,10 +287,14 @@ export class Inventory implements OnInit {
     const { unit = 'g', costPerUnit } = this.ingredientValue();
     const bulk = BULK[unit];
     if (costPerUnit == null) {
-      return bulk ? `What you pay for 1 ${unit}. E.g. a 1 ${bulk} pack for ฿120 is 0.12.` : 'What you pay for one piece.';
+      return bulk
+        ? `What you pay for 1 ${unit}. E.g. a 1 ${bulk} pack for ฿120 is 0.12.`
+        : 'What you pay for one piece.';
     }
-    return (bulk ? `= ${baht(costPerUnit * 1000, 2)} per ${bulk}. ` : '') +
-      'Used for recipe cost and profit. Stock In with a price keeps it up to date.';
+    return (
+      (bulk ? `= ${baht(costPerUnit * 1000, 2)} per ${bulk}. ` : '') +
+      'Used for recipe cost and profit. Stock In with a price keeps it up to date.'
+    );
   });
 
   addIngredient() {
@@ -285,8 +325,15 @@ export class Inventory implements OnInit {
       this.ingredientForm.markAllAsTouched();
       return;
     }
-    const { name, sku, unit, reorderLevel, costPerUnit, openingStock } = this.ingredientForm.getRawValue();
-    const details = { name: name.trim(), sku: sku.trim(), unit, reorderLevel: reorderLevel!, costPerUnit: costPerUnit! };
+    const { name, sku, unit, reorderLevel, costPerUnit, openingStock } =
+      this.ingredientForm.getRawValue();
+    const details = {
+      name: name.trim(),
+      sku: sku.trim(),
+      unit,
+      reorderLevel: reorderLevel!,
+      costPerUnit: costPerUnit!,
+    };
     const editing = this.editingIngredient();
     const request = editing
       ? this.inventory.update(editing.id, details)
@@ -342,7 +389,12 @@ export class Inventory implements OnInit {
   });
 
   openStockIn(item?: StockItem) {
-    this.stockInForm.reset({ item: item ? itemKey(item) : null, quantity: null, paid: null, note: '' });
+    this.stockInForm.reset({
+      item: item ? itemKey(item) : null,
+      quantity: null,
+      paid: null,
+      note: '',
+    });
     this.stockInOpen.set(true);
   }
 
@@ -351,21 +403,26 @@ export class Inventory implements OnInit {
       this.stockInForm.markAllAsTouched();
       return;
     }
-    const { item, quantity, note } = this.stockInForm.getRawValue();
+    const { item, quantity, paid, note } = this.stockInForm.getRawValue();
     const target = this.byKey().get(item!);
-    // worked out before the balance changes: the average weighs the old stock at its old cost
-    const { unitCost, newCost } = this.stockInCost() ?? {};
-    // TODO: POST /api/stock-movements/stock-in with unitCost; the API keeps the average cost
-    this.record(item!, 'stock_in', quantity!, note.trim(), unitCost);
-    if (target && newCost != null) {
-      if (target.kind === 'ingredient') this.patchIngredient(target.id, { costPerUnit: newCost });
-      else this.boughtIn.update((l) => l.map((p) => (p.id === target.id ? { ...p, costPrice: newCost } : p)));
-    }
-    this.stockInOpen.set(false);
-    this.toast.success(
-      'Stock added',
-      newCost != null ? `Stock and cost updated: ${baht(newCost)} per ${target!.unit}.` : 'Inventory levels have been updated.',
-    );
+    if (!target || this.savingStock()) return;
+    this.savingStock.set(true);
+    this.inventory
+      .stockIn(target.kind, target.id, quantity!, paid, note.trim() || null)
+      .pipe(finalize(() => this.savingStock.set(false)))
+      .subscribe({
+        next: (r) => {
+          this.applyChange(target, r);
+          this.stockInOpen.set(false);
+          this.toast.success(
+            'Stock added',
+            paid != null && r.cost != null
+              ? `Stock and cost updated: ${baht(r.cost)} per ${target.unit}.`
+              : 'Inventory levels have been updated.',
+          );
+        },
+        error: (e) => this.toast.error('Stock not added', errorMessage(e)),
+      });
   }
 
   // ---------- Adjust ----------
@@ -406,41 +463,34 @@ export class Inventory implements OnInit {
       this.toast.info('No change', 'The counted quantity matches what is on hand.');
       return;
     }
-    const { item, reason } = this.adjustForm.getRawValue();
-    const label = this.reasons.find((r) => r.value === reason)!.label;
-    // TODO: POST /api/stock-movements/adjust
-    this.record(item!, 'adjustment', diff, label);
-    this.adjustOpen.set(false);
-    this.toast.warning('Stock adjusted', 'The adjustment has been recorded.');
+    const { item, quantity, reason } = this.adjustForm.getRawValue();
+    const target = this.byKey().get(item!);
+    if (!target || this.savingStock()) return;
+    this.savingStock.set(true);
+    this.inventory
+      .adjust(target.kind, target.id, quantity!, reason)
+      .pipe(finalize(() => this.savingStock.set(false)))
+      .subscribe({
+        next: (r) => {
+          this.applyChange(target, r);
+          this.adjustOpen.set(false);
+          this.toast.warning('Stock adjusted', 'The adjustment has been recorded.');
+        },
+        error: (e) => this.toast.error('Stock not adjusted', errorMessage(e)),
+      });
   }
 
   // ---------- Shared ----------
-  private record(key: string, type: MovementType, change: number, note: string, unitCost?: number) {
-    const item = this.byKey().get(key);
-    if (!item) return;
-    const balance = item.stockQty + change;
-    const setQty = <T extends { id: number; stockQty: number }>(list: T[]) =>
-      list.map((i) => (i.id === item.id ? { ...i, stockQty: balance } : i));
-
-    // TODO: ingredients get their balance from the stock-movement API once it exists
-    if (item.kind === 'ingredient') this.patchIngredient(item.id, { stockQty: balance });
-    else this.boughtIn.update(setQty);
-
-    this.movements.update((list) => [
-      {
-        id: Math.max(0, ...list.map((m) => m.id)) + 1,
-        itemKind: item.kind,
-        itemId: item.id,
-        type,
-        change,
-        balance,
-        by: this.userName,
-        at: new Date().toISOString(),
-        note: note || undefined,
-        unitCost,
-      },
-      ...list,
-    ]);
+  /** the stock and cost pos-api saved, and the new movement on top of the history */
+  private applyChange(item: StockItem, r: StockChange) {
+    if (item.kind === 'ingredient') {
+      this.patchIngredient(item.id, { stockQty: r.stockQty, costPerUnit: r.cost ?? 0 });
+    } else {
+      this.boughtIn.update((list) =>
+        list.map((p) => (p.id === item.id ? { ...p, stockQty: r.stockQty, costPrice: r.cost } : p)),
+      );
+    }
+    this.movements.update((list) => [r.movement, ...list]);
   }
 
   invalid(form: 'stockInForm' | 'adjustForm' | 'ingredientForm', name: string) {

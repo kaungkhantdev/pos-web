@@ -77,3 +77,28 @@ export interface Movement {
   /** stock_in: price paid per unit (stock_movements.unit_cost), when the bill was entered */
   unitCost?: number;
 }
+
+export const MOVEMENT_TYPES: Record<MovementType, { label: string; badge: string }> = {
+  stock_in: { label: 'Stock In', badge: 'bg-green-50 text-green-600' },
+  sale: { label: 'Sale', badge: 'bg-blue-50 text-blue-600' },
+  adjustment: { label: 'Adjustment', badge: 'bg-amber-50 text-amber-600' },
+};
+
+/** small tag under an item name (ui-kit `.inv-kind`) */
+export const ITEM_KINDS: Record<ItemKind, { label: string; icon: string; tag: string }> = {
+  ingredient: { label: 'Ingredient', icon: 'hgi-leaf-01', tag: '' },
+  product: { label: 'Bought-in item', icon: 'hgi-package', tag: 'inv-kind-product' },
+};
+
+export const STOCK_STATUS: Record<StockStatus, { label: string; badge: string }> = {
+  ok: { label: 'In stock', badge: 'bg-green-50 text-green-600' },
+  low: { label: 'Low', badge: 'bg-amber-50 text-amber-600' },
+  out: { label: 'Out of stock', badge: 'bg-red-50 text-red-500' },
+};
+
+export const ADJUST_REASONS: { value: AdjustReason; label: string }[] = [
+  { value: 'damaged', label: 'Damaged' },
+  { value: 'expired', label: 'Expired' },
+  { value: 'count_correction', label: 'Stock count correction' },
+  { value: 'theft_loss', label: 'Theft / Loss' },
+];

@@ -1,26 +1,21 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
-  DAILY_TREND,
-  INGREDIENT_USAGE,
+  EMPTY_REPORT,
   LAYOUT,
-  MONTHLY_TREND,
   PERIODS,
-  PRODUCTS,
-  PROFIT,
-  PROFIT_ITEMS,
-  PROFIT_ORDERS,
   Period,
   REPORT_TYPES,
+  ReportData,
   ReportType,
-  STAFF,
-  SUMMARY,
-} from '../../data/reports.mock';
+} from '../../data/reports.model';
 import { HeaderTools } from '../../../../shared/components/header-tools/header-tools';
 import { TrendChart } from '../../../../shared/components/trend-chart/trend-chart/trend-chart';
 import { BahtPipe } from '../../../../shared/pipes/baht.pipe';
 import { ToastService } from '../../../../core/notify/toast.service';
+import { ReportsService } from '../../data/reports.service';
 
 const DAY = 86_400_000;
 
@@ -87,6 +82,7 @@ function periodRange(p: Period, now = new Date()) {
 })
 export class Reports {
   private toast = inject(ToastService);
+  private reportsService = inject(ReportsService);
 
   types = REPORT_TYPES;
   periods = PERIODS;
@@ -101,50 +97,40 @@ export class Reports {
   range = computed(() => periodRange(this.period()));
   days = computed(() => Math.round((+this.range().to - +this.range().from) / DAY) + 1);
 
-  /** mock only: scale month figures to the chosen period */
-  private scale = computed(() => SUMMARY[this.period()].gross / SUMMARY.month.gross);
+  /** GET /api/v1/reports?period=: figures for the chosen period, reloaded when it changes */
+  readonly report$ = rxResource({
+    params: () => this.period(),
+    stream: ({ params }) => this.reportsService.get(params),
+  });
+  data = computed<ReportData>(() =>
+    this.report$.hasValue() ? this.report$.value() : EMPTY_REPORT,
+  );
+  loading = this.report$.isLoading;
 
   // ---------- Overview ----------
-  trend = computed(() => (this.report() === 'monthly' ? MONTHLY_TREND : DAILY_TREND));
+  trend = computed(() =>
+    this.report() === 'monthly' ? this.data().monthlyTrend : this.data().dailyTrend,
+  );
   summary = computed(() => {
-    const s = SUMMARY[this.period()];
+    const s = this.data().summary;
     return {
       ...s,
       profit: this.profit().profit,
       margin: this.profit().margin,
-      avg: s.gross / s.orders,
+      avg: s.orders ? s.gross / s.orders : 0,
       perDay: s.orders / this.days(),
     };
   });
 
   // ---------- Lists ----------
-  products = computed(() => {
-    const k = this.scale();
-    return PRODUCTS.map((p) => ({
-      ...p,
-      units: Math.round(p.units * k),
-      revenue: Math.round(p.revenue * k),
-    })).sort((a, b) => b.units - a.units);
-  });
+  products = computed(() => [...this.data().products].sort((a, b) => b.units - a.units));
   maxUnits = computed(() => this.products()[0]?.units || 1);
 
-  staff = computed(() => {
-    const k = this.scale();
-    return STAFF.map((s) => ({
-      ...s,
-      orders: Math.round(s.orders * k),
-      sales: Math.round(s.sales * k),
-    })).sort((a, b) => b.sales - a.sales);
-  });
+  staff = computed(() => [...this.data().staff].sort((a, b) => b.sales - a.sales));
   maxSales = computed(() => this.staff()[0]?.sales || 1);
 
   ingredients = computed(() => {
-    const k = this.scale();
-    const rows = INGREDIENT_USAGE.map((i) => ({
-      ...i,
-      used: Math.round(i.used * k * 10) / 10,
-      cost: Math.round(i.cost * k),
-    })).sort((a, b) => b.cost - a.cost);
+    const rows = [...this.data().ingredientUsage].sort((a, b) => b.cost - a.cost);
     const total = rows.reduce((s, r) => s + r.cost, 0);
     return { total, rows: rows.map((r) => ({ ...r, share: total ? (r.cost / total) * 100 : 0 })) };
   });
@@ -152,12 +138,11 @@ export class Reports {
   // ---------- Profit ----------
   // Gross profit = net sales (after discounts, excluding VAT) − cost of goods (orders.total_cost).
   profit = computed(() => {
-    const k = this.scale();
-    const r = (n: number) => Math.round(n * k);
-    const gross = r(PROFIT.grossSales);
-    const discounts = r(PROFIT.discounts);
-    const tax = r(PROFIT.taxIncluded);
-    const cost = r(PROFIT.cost);
+    const sums = this.data().profit;
+    const gross = sums.grossSales;
+    const discounts = sums.discounts;
+    const tax = sums.taxIncluded;
+    const cost = sums.cost;
     const net = gross - discounts - tax;
     const profit = net - cost;
     const share = (n: number) => (gross ? (n / gross) * 100 : 0);
@@ -168,13 +153,18 @@ export class Reports {
       profit,
       margin: net ? (profit / net) * 100 : 0,
       costRate: net ? (cost / net) * 100 : 0,
-      orders: r(PROFIT.orders),
-      uncosted: Math.round(PROFIT.uncostedOrders * k),
+      orders: sums.orders,
+      uncosted: sums.uncostedOrders,
       profitShare: Math.max(share(profit), 0),
       /** what comes off gross sales, in bar order */
       parts: [
         { label: 'Discounts', amount: discounts, color: 'bg-amber-400', note: '' },
-        { label: 'VAT', amount: tax, color: 'bg-gray-300', note: 'Included in your prices, paid to the Revenue Department' },
+        {
+          label: 'VAT',
+          amount: tax,
+          color: 'bg-gray-300',
+          note: 'Included in your prices, paid to the Revenue Department',
+        },
       ].map((p) => ({ ...p, share: share(p.amount) })),
       costShare: share(cost),
     };
@@ -184,22 +174,29 @@ export class Reports {
   profitTrend = computed(() => {
     const p = this.profit();
     const ratio = p.gross ? p.profit / p.gross : 0;
-    return { labels: DAILY_TREND.labels, values: DAILY_TREND.values.map((v) => Math.round(v * ratio)) };
+    const t = this.data().dailyTrend;
+    return { labels: t.labels, values: t.values.map((v) => Math.round(v * ratio)) };
   });
 
   profitItems = computed(() => {
-    const k = this.scale();
-    return PROFIT_ITEMS.map((i) => {
-      const netSales = Math.round(i.netSales * k);
-      const cost = Math.round(i.cost * k);
-      const profit = netSales - cost;
-      return { name: i.name, sold: Math.round(i.sold * k), netSales, cost, profit, margin: netSales ? (profit / netSales) * 100 : 0 };
-    }).sort((a, b) => b.profit - a.profit);
+    return this.data()
+      .profitItems.map(({ name, sold, netSales, cost }) => {
+        const profit = netSales - cost;
+        return {
+          name,
+          sold,
+          netSales,
+          cost,
+          profit,
+          margin: netSales ? (profit / netSales) * 100 : 0,
+        };
+      })
+      .sort((a, b) => b.profit - a.profit);
   });
 
   orderSort = signal<'newest' | 'lowest'>('newest');
   profitOrders = computed(() => {
-    const rows = PROFIT_ORDERS.map((o) => {
+    const rows = this.data().profitOrders.map((o) => {
       const profit = Math.round((o.netSales - o.cost) * 100) / 100;
       return { ...o, profit, margin: o.netSales ? (profit / o.netSales) * 100 : null };
     });
@@ -280,7 +277,14 @@ export class Reports {
           ['Gross profit', p.profit],
           [],
           ['Item', 'Sold', 'Net sales (THB)', 'Cost (THB)', 'Profit (THB)', 'Margin (%)'],
-          ...this.profitItems().map((i) => [i.name, i.sold, i.netSales, i.cost, i.profit, i.margin.toFixed(1)]),
+          ...this.profitItems().map((i) => [
+            i.name,
+            i.sold,
+            i.netSales,
+            i.cost,
+            i.profit,
+            i.margin.toFixed(1),
+          ]),
         ];
       }
     }

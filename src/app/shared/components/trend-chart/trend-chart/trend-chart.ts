@@ -72,7 +72,9 @@ export class TrendChart {
       peak: i === this.peakIndex(),
     })),
   );
-  label = computed(
-    () => `Sales trend, peaking at ${this.peak().text} on ${this.labels()[this.peakIndex()] ?? ''}`,
+  label = computed(() =>
+    this.points().length
+      ? `Sales trend, peaking at ${this.peak().text} on ${this.labels()[this.peakIndex()] ?? ''}`
+      : 'Sales trend, no data',
   );
 }

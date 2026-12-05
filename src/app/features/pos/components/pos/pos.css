@@ -10,8 +10,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.product-card:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
-.product-card:active:not(:disabled) .product-card-img { transform: scale(0.97); }
+.product-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+}
+.product-card:active:not(:disabled) .product-card-img {
+  transform: scale(0.97);
+}
 
 .product-card-img {
   position: relative;
@@ -43,9 +48,16 @@
 }
 
 /* Sold out (86'd): the button is disabled, so it can't be added */
-.product-card:disabled { cursor: not-allowed; }
-.product-card:disabled img { filter: grayscale(1); opacity: 0.45; }
-.product-card:disabled .product-card-name { color: var(--text-muted); }
+.product-card:disabled {
+  cursor: not-allowed;
+}
+.product-card:disabled img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.product-card:disabled .product-card-name {
+  color: var(--text-muted);
+}
 
 .sold-out-tag {
   position: absolute;
@@ -63,11 +75,17 @@
 }
 
 /* Short pulse so the cashier sees the tap registered */
-.product-card.is-added .product-card-img { animation: card-added 0.5s ease-out; }
+.product-card.is-added .product-card-img {
+  animation: card-added 0.5s ease-out;
+}
 
 @keyframes card-added {
-  from { box-shadow: 0 0 0 0 rgb(0 192 102 / 0.55); }
-  to   { box-shadow: 0 0 0 10px rgb(0 192 102 / 0); }
+  from {
+    box-shadow: 0 0 0 0 rgb(0 192 102 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgb(0 192 102 / 0);
+  }
 }
 
 /* No search results */
@@ -91,12 +109,20 @@
   border-radius: var(--radius-sm);
 }
 
-.order-line:first-child { padding-top: 0; }
-.order-line--flash { animation: line-flash 1s ease-out; }
+.order-line:first-child {
+  padding-top: 0;
+}
+.order-line--flash {
+  animation: line-flash 1s ease-out;
+}
 
 @keyframes line-flash {
-  from { background: var(--brand-soft); }
-  to   { background: transparent; }
+  from {
+    background: var(--brand-soft);
+  }
+  to {
+    background: transparent;
+  }
 }
 
 /* Image + name + modifiers is one big target that opens the modifier editor */
@@ -113,7 +139,9 @@
   cursor: pointer;
 }
 
-.order-line-main:hover { background: var(--surface-hover); }
+.order-line-main:hover {
+  background: var(--surface-hover);
+}
 
 .order-line-note {
   display: flex;
@@ -125,10 +153,21 @@
   color: #b45309; /* amber-700, 5:1 */
 }
 
-.order-line-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.order-line-note i { font-size: 12px; flex-shrink: 0; }
-.order-line-note--empty { color: var(--text-muted); }
-.order-line-main:hover .order-line-note span { text-decoration: underline; }
+.order-line-note span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-line-note i {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.order-line-note--empty {
+  color: var(--text-muted);
+}
+.order-line-main:hover .order-line-note span {
+  text-decoration: underline;
+}
 
 /* Quantity stepper */
 .qty-stepper {
@@ -152,11 +191,24 @@
   cursor: pointer;
 }
 
-.qty-btn i { font-size: 16px; line-height: 1; }
-.qty-btn:hover { background: var(--surface-hover-strong); }
-.qty-btn--remove:hover { background: var(--danger-soft); color: var(--danger-hover); }
-.qty-btn--add { background: var(--brand); color: #fff; }
-.qty-btn--add:hover { background: var(--brand-hover); }
+.qty-btn i {
+  font-size: 16px;
+  line-height: 1;
+}
+.qty-btn:hover {
+  background: var(--surface-hover-strong);
+}
+.qty-btn--remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger-hover);
+}
+.qty-btn--add {
+  background: var(--brand);
+  color: #fff;
+}
+.qty-btn--add:hover {
+  background: var(--brand-hover);
+}
 
 .qty-val {
   min-width: 24px;
@@ -202,8 +254,12 @@
   cursor: pointer;
 }
 
-.order-slot:hover { background: var(--surface); }
-.order-slot--missing .order-slot-value { color: #b45309; }
+.order-slot:hover {
+  background: var(--surface);
+}
+.order-slot--missing .order-slot-value {
+  color: #b45309;
+}
 
 /* What's blocking Send / Charge */
 .order-hint {
@@ -216,10 +272,14 @@
 }
 
 /* Money: digits line up */
-.money { font-variant-numeric: tabular-nums; }
+.money {
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---- Payment ---- */
-.pay-short { color: #b91c1c; }
+.pay-short {
+  color: #b91c1c;
+}
 
 .pay-method {
   height: 64px;
@@ -236,8 +296,12 @@
   cursor: pointer;
 }
 
-.pay-method i { font-size: 20px; }
-.pay-method:hover { background: var(--surface-hover); }
+.pay-method i {
+  font-size: 20px;
+}
+.pay-method:hover {
+  background: var(--surface-hover);
+}
 .pay-method[aria-pressed='true'] {
   border: 2px solid var(--brand);
   background: var(--brand-soft);
@@ -256,7 +320,6 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-
 
 /* ---- Modifier chips ---- */
 .mod-chip {
@@ -292,13 +355,29 @@
   cursor: pointer;
 }
 
-.tp small { font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.tp small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
 .mod-chip:hover,
 .quick-cash:hover,
-.tp:hover:not(:disabled) { border-color: var(--brand); }
-.tp:disabled { background: var(--surface-hover-strong); color: #6b7280; cursor: not-allowed; }
-.tp[aria-pressed='true'] { border: 2px solid var(--brand); background: var(--brand-soft); color: var(--brand-text); }
-.tp[aria-pressed='true'] small { color: var(--brand-text); }
+.tp:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+.tp:disabled {
+  background: var(--surface-hover-strong);
+  color: #6b7280;
+  cursor: not-allowed;
+}
+.tp[aria-pressed='true'] {
+  border: 2px solid var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.tp[aria-pressed='true'] small {
+  color: var(--brand-text);
+}
 
 /* ---- Customer picker ---- */
 .cust-opt {
@@ -313,9 +392,18 @@
   cursor: pointer;
 }
 
-.cust-opt:hover { background: var(--surface-hover); }
-.cust-opt[aria-pressed='true'] { background: var(--brand-soft); }
-.cust-opt[aria-pressed='true']::after { content: '✓'; margin-left: auto; color: var(--brand-text); font-weight: 700; }
+.cust-opt:hover {
+  background: var(--surface-hover);
+}
+.cust-opt[aria-pressed='true'] {
+  background: var(--brand-soft);
+}
+.cust-opt[aria-pressed='true']::after {
+  content: '✓';
+  margin-left: auto;
+  color: var(--brand-text);
+  font-weight: 700;
+}
 
 .cust-avatar {
   width: 36px;
@@ -335,10 +423,15 @@
 
 /* ---- Touch: 44px tabs, pressed feedback instead of hover ---- */
 #currentOrder .ui-tab,
-app-modal .ui-tab { height: 44px; }
+app-modal .ui-tab {
+  height: 44px;
+}
 
 button,
-.order-cards > * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.order-cards > * {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 
 .ui-btn:active:not(:disabled),
 .ui-tab:active,
@@ -350,9 +443,20 @@ button,
 .mod-chip:active,
 .tp:active:not(:disabled),
 .cust-opt:active,
-.order-bar-btn:active { transform: scale(0.97); }
+.order-bar-btn:active {
+  transform: scale(0.97);
+}
 
-.ui-btn, .ui-tab, .qty-btn, .order-cards > *, .order-line-main, .pay-method, .quick-cash, .mod-chip, .tp, .cust-opt {
+.ui-btn,
+.ui-tab,
+.qty-btn,
+.order-cards > *,
+.order-line-main,
+.pay-method,
+.quick-cash,
+.mod-chip,
+.tp,
+.cust-opt {
   transition-property: background-color, border-color, color, transform;
   transition-duration: 0.15s, 0.15s, 0.15s, 0.08s;
 }
@@ -360,7 +464,9 @@ button,
 /* ---- Phones & portrait tablets: the order is a bottom sheet ---- */
 .order-bar,
 .sheet-only,
-.sheet-backdrop { display: none; }
+.sheet-backdrop {
+  display: none;
+}
 
 @media (max-width: 1023.98px) {
   #currentOrder {
@@ -375,7 +481,9 @@ button,
     box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18);
     transform: translateY(105%);
     visibility: hidden;
-    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+    transition:
+      transform 0.25s ease,
+      visibility 0s linear 0.25s;
   }
 
   #currentOrder.is-open {
@@ -384,9 +492,15 @@ button,
     transition: transform 0.25s ease;
   }
 
-  #currentOrder .order-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  #currentOrder .order-items {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
 
-  .sheet-only { display: inline-flex; }
+  .sheet-only {
+    display: inline-flex;
+  }
 
   .sheet-backdrop {
     display: block;
@@ -428,7 +542,13 @@ button,
 .quick-cash:focus-visible,
 .mod-chip:focus-visible,
 .tp:focus-visible,
-.order-cards > *:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.order-cards > *:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
 .order-line-main:focus-visible,
 .order-slot:focus-visible,
-.cust-opt:focus-visible { outline: var(--focus-ring); outline-offset: 0; }
+.cust-opt:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}

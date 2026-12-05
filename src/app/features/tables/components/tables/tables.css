@@ -14,5 +14,10 @@
   justify-content: center;
   gap: 0.5rem;
 }
-.tbl-action:hover:not(:disabled) { background: #f9fafb; }
-.tbl-action:disabled { opacity: 0.4; cursor: not-allowed; }
+.tbl-action:hover:not(:disabled) {
+  background: #f9fafb;
+}
+.tbl-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
