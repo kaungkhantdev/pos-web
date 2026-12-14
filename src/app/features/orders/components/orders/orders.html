@@ -1,0 +1,230 @@
+<div class="p-6 max-w-[1600px] mx-auto">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 page-head">
+    <div>
+      <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">
+        Orders
+      </h1>
+      <p class="text-[15px] text-gray-500 mt-1">
+        Track dine-in, takeaway and delivery orders in real time.
+      </p>
+    </div>
+    <a routerLink="/pos" class="ui-btn ui-btn--primary">
+      <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> New Order
+    </a>
+    <app-header-tools />
+  </div>
+
+  <!-- Stat cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    @for (s of stats(); track s.label) {
+      <div class="bg-white rounded-2xl p-4">
+        <div class="flex items-center gap-2 text-sm text-gray-500">
+          <span class="text-gray-400 w-5 h-5 flex items-center justify-center">
+            @if (s.icon) {
+              <i class="hgi-stroke {{ s.icon }} text-lg leading-none" aria-hidden="true"></i>
+            } @else {
+              <ng-container
+                *ngTemplateOutlet="typeIcon; context: { $implicit: s.paths, size: 18 }"
+              />
+            }
+          </span>
+          <span>{{ s.label }}</span>
+        </div>
+        <p class="text-[26px] leading-none font-semibold text-gray-900 mt-3">{{ s.value }}</p>
+      </div>
+    }
+  </div>
+
+  <!-- Table card -->
+  <div class="bg-white rounded-2xl overflow-hidden">
+    <!-- Toolbar -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-4">
+      <div class="ui-tabs ui-tabs--soft max-w-full overflow-x-auto scrollbar-hide" role="tablist">
+        @for (t of tabs; track t.key) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="tab() === t.key"
+            (click)="setTab(t.key)"
+            class="ui-tab"
+          >
+            {{ t.label }}
+          </button>
+        }
+      </div>
+      <div class="relative w-full max-w-xs">
+        <i
+          class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400"
+          aria-hidden="true"
+        ></i>
+        <input
+          type="search"
+          placeholder="Search order, table or customer"
+          aria-label="Search orders"
+          [value]="search()"
+          (input)="onSearch($any($event.target).value)"
+          class="ui-input ui-input--white ui-input--icon"
+        />
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+            <th class="text-left font-medium px-5 py-3">Order</th>
+            <th class="text-left font-medium px-5 py-3">Type</th>
+            <th class="text-left font-medium px-5 py-3">Table / Customer</th>
+            <th class="text-left font-medium px-5 py-3">Items</th>
+            <th class="text-left font-medium px-5 py-3">Total</th>
+            <th class="text-left font-medium px-5 py-3">Status</th>
+            <th class="text-left font-medium px-5 py-3">Time</th>
+            <th class="text-right font-medium px-5 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          @for (o of rows(); track o.id) {
+            <tr
+              class="hover:bg-gray-50 cursor-pointer"
+              (click)="view(o, viewBtn)"
+              [attr.data-order-row]="o.id"
+            >
+              <td class="px-5 py-4 font-semibold text-gray-900 whitespace-nowrap">#{{ o.id }}</td>
+              <td class="px-5 py-4">
+                <span
+                  class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{
+                    typeStyle[o.type].badge
+                  }}"
+                >
+                  <ng-container
+                    *ngTemplateOutlet="
+                      typeIcon;
+                      context: { $implicit: typeStyle[o.type].paths, size: 13 }
+                    "
+                  />
+                  {{ o.type | orderTypeLabel }}
+                </span>
+              </td>
+              <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ where(o) }}</td>
+              <td class="px-5 py-4 text-gray-600">{{ itemCount(o) }}</td>
+              <td class="px-5 py-4 text-gray-900 font-medium">{{ total(o) | baht }}</td>
+              <td class="px-5 py-4">
+                <span
+                  class="text-xs font-medium px-2.5 py-1 rounded-full {{
+                    statusStyle[o.status].badge
+                  }}"
+                  >{{ statusStyle[o.status].label }}</span
+                >
+              </td>
+              <td class="px-5 py-4 text-gray-500">{{ o.createdAt | date: 'HH:mm' }}</td>
+              <td class="px-5 py-4">
+                <div class="flex items-center justify-end gap-1">
+                  <button
+                    #viewBtn
+                    type="button"
+                    (click)="view(o, viewBtn); $event.stopPropagation()"
+                    [attr.aria-label]="'View ' + o.id"
+                    title="View"
+                    class="ui-icon-btn ui-icon-btn--brand"
+                  >
+                    <i class="hgi-stroke hgi-view text-base" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="print(o); $event.stopPropagation()"
+                    [attr.aria-label]="'Print ticket for ' + o.id"
+                    title="Print ticket"
+                    class="ui-icon-btn ui-icon-btn--info"
+                  >
+                    <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="px-5 py-12 text-center text-gray-400">
+                <i class="hgi-stroke hgi-invoice-03 text-2xl block mb-2" aria-hidden="true"></i>
+                @if (list.error()) {
+                  Couldn't load orders.
+                  <button type="button" class="ui-link" (click)="list.reload()">Try again</button>
+                } @else if (loading()) {
+                  Loading orders…
+                } @else if (search()) {
+                  No orders match “{{ search() }}”.
+                } @else {
+                  No orders here yet.
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex items-center justify-between px-5 py-3 text-sm text-gray-500">
+      <span>Showing {{ rows().length }} of {{ totalCount() }} orders</span>
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label="Previous page"
+          [disabled]="page() <= 1"
+          (click)="goTo(page() - 1)"
+          class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40"
+        >
+          <i class="hgi-stroke hgi-arrow-left-01" aria-hidden="true"></i>
+        </button>
+        @for (p of pages(); track p) {
+          <button
+            type="button"
+            (click)="goTo(p)"
+            [attr.aria-current]="p === page() ? 'page' : null"
+            class="ui-icon-btn ui-icon-btn--outline ui-icon-btn--dark text-xs font-semibold"
+          >
+            {{ p }}
+          </button>
+        }
+        <button
+          type="button"
+          aria-label="Next page"
+          [disabled]="page() >= pageCount()"
+          (click)="goTo(page() + 1)"
+          class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40"
+        >
+          <i class="hgi-stroke hgi-arrow-right-01" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ORDER DETAIL ===================== -->
+<app-order-detail
+  [order]="viewing()"
+  [(open)]="detailOpen"
+  (changed)="saveOrder($event)"
+  (pay)="pay($event)"
+  (closed)="onDetailClosed()"
+/>
+
+<!-- Kit's line icons for order types -->
+<ng-template #typeIcon let-paths let-size="size">
+  <svg
+    [attr.width]="size"
+    [attr.height]="size"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    @for (d of paths; track d) {
+      <path [attr.d]="d" />
+    }
+  </svg>
+</ng-template>

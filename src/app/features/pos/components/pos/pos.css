@@ -1,0 +1,554 @@
+/* POS — mirrors pos-ui-kit css/pos.css. State is ARIA (aria-pressed, disabled); CSS only styles it. */
+
+/* ---- Menu: a product card is one big "add to order" button ---- */
+.product-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.product-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 4px;
+}
+.product-card:active:not(:disabled) .product-card-img {
+  transform: scale(0.97);
+}
+
+.product-card-img {
+  position: relative;
+  display: block;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 12px;
+  background: var(--surface-hover-strong);
+  transition: transform 0.1s;
+}
+
+/* "In order" count badge */
+.product-card-qty {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* Sold out (86'd): the button is disabled, so it can't be added */
+.product-card:disabled {
+  cursor: not-allowed;
+}
+.product-card:disabled img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.product-card:disabled .product-card-name {
+  color: var(--text-muted);
+}
+
+.sold-out-tag {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Short pulse so the cashier sees the tap registered */
+.product-card.is-added .product-card-img {
+  animation: card-added 0.5s ease-out;
+}
+
+@keyframes card-added {
+  from {
+    box-shadow: 0 0 0 0 rgb(0 192 102 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgb(0 192 102 / 0);
+  }
+}
+
+/* No search results */
+.menu-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* ---- Order lines ---- */
+.order-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-radius: var(--radius-sm);
+}
+
+.order-line:first-child {
+  padding-top: 0;
+}
+.order-line--flash {
+  animation: line-flash 1s ease-out;
+}
+
+@keyframes line-flash {
+  from {
+    background: var(--brand-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/* Image + name + modifiers is one big target that opens the modifier editor */
+.order-line-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.order-line-main:hover {
+  background: var(--surface-hover);
+}
+
+.order-line-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #b45309; /* amber-700, 5:1 */
+}
+
+.order-line-note span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-line-note i {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.order-line-note--empty {
+  color: var(--text-muted);
+}
+.order-line-main:hover .order-line-note span {
+  text-decoration: underline;
+}
+
+/* Quantity stepper */
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.qty-btn {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.qty-btn i {
+  font-size: 16px;
+  line-height: 1;
+}
+.qty-btn:hover {
+  background: var(--surface-hover-strong);
+}
+.qty-btn--remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger-hover);
+}
+.qty-btn--add {
+  background: var(--brand);
+  color: #fff;
+}
+.qty-btn--add:hover {
+  background: var(--brand-hover);
+}
+
+.qty-val {
+  min-width: 24px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty order */
+.order-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 32px 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.order-empty-icon {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+/* Order info: customer / table / address slots */
+.order-slot {
+  display: block;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.order-slot:hover {
+  background: var(--surface);
+}
+.order-slot--missing .order-slot-value {
+  color: #b45309;
+}
+
+/* What's blocking Send / Charge */
+.order-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: #b45309;
+}
+
+/* Money: digits line up */
+.money {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Payment ---- */
+.pay-short {
+  color: #b91c1c;
+}
+
+.pay-method {
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pay-method i {
+  font-size: 20px;
+}
+.pay-method:hover {
+  background: var(--surface-hover);
+}
+.pay-method[aria-pressed='true'] {
+  border: 2px solid var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.quick-cash {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* ---- Modifier chips ---- */
+.mod-chip {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.mod-chip[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+
+/* ---- Table picker ---- */
+.tp {
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+}
+
+.tp small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.mod-chip:hover,
+.quick-cash:hover,
+.tp:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+.tp:disabled {
+  background: var(--surface-hover-strong);
+  color: #6b7280;
+  cursor: not-allowed;
+}
+.tp[aria-pressed='true'] {
+  border: 2px solid var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.tp[aria-pressed='true'] small {
+  color: var(--brand-text);
+}
+
+/* ---- Customer picker ---- */
+.cust-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cust-opt:hover {
+  background: var(--surface-hover);
+}
+.cust-opt[aria-pressed='true'] {
+  background: var(--brand-soft);
+}
+.cust-opt[aria-pressed='true']::after {
+  content: '✓';
+  margin-left: auto;
+  color: var(--brand-text);
+  font-weight: 700;
+}
+
+.cust-avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--surface-soft);
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- Active / held order cards ---- */
+
+/* ---- Touch: 44px tabs, pressed feedback instead of hover ---- */
+#currentOrder .ui-tab,
+app-modal .ui-tab {
+  height: 44px;
+}
+
+button,
+.order-cards > * {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ui-btn:active:not(:disabled),
+.ui-tab:active,
+.qty-btn:active,
+.order-cards > *:active,
+.order-line-main:active,
+.pay-method:active,
+.quick-cash:active,
+.mod-chip:active,
+.tp:active:not(:disabled),
+.cust-opt:active,
+.order-bar-btn:active {
+  transform: scale(0.97);
+}
+
+.ui-btn,
+.ui-tab,
+.qty-btn,
+.order-cards > *,
+.order-line-main,
+.pay-method,
+.quick-cash,
+.mod-chip,
+.tp,
+.cust-opt {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 0.15s, 0.15s, 0.15s, 0.08s;
+}
+
+/* ---- Phones & portrait tablets: the order is a bottom sheet ---- */
+.order-bar,
+.sheet-only,
+.sheet-backdrop {
+  display: none;
+}
+
+@media (max-width: 1023.98px) {
+  #currentOrder {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    margin: 0;
+    max-height: 90dvh;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18);
+    transform: translateY(105%);
+    visibility: hidden;
+    transition:
+      transform 0.25s ease,
+      visibility 0s linear 0.25s;
+  }
+
+  #currentOrder.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.25s ease;
+  }
+
+  #currentOrder .order-items {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sheet-only {
+    display: inline-flex;
+  }
+
+  .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  .order-bar {
+    display: block;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 40;
+  }
+
+  .order-bar-btn {
+    width: 100%;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 8px 0 20px;
+    border-radius: 16px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+  }
+}
+
+/* ---- Keyboard focus ---- */
+.qty-btn:focus-visible,
+.pay-method:focus-visible,
+.quick-cash:focus-visible,
+.mod-chip:focus-visible,
+.tp:focus-visible,
+.order-cards > *:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+.order-line-main:focus-visible,
+.order-slot:focus-visible,
+.cust-opt:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}

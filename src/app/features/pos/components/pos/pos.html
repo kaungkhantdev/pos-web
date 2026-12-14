@@ -1,0 +1,987 @@
+<!-- ===== MENU SIDE ===== -->
+<section class="lg:flex-1 lg:overflow-y-auto px-6 pb-28 lg:pb-6 min-w-0">
+  <div class="flex items-center justify-between mb-4 pt-6 page-head">
+    <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">
+      Order Line
+    </h1>
+    <!-- the sidebar already shows who is signed in -->
+    <app-header-tools [showUser]="false" />
+  </div>
+
+  <!-- Active orders (+ orders on hold) -->
+  <div class="flex gap-4 mb-6 shrink-0 overflow-x-auto scrollbar-hide pb-2 order-cards">
+    @for (h of held(); track h.key) {
+      <button
+        type="button"
+        class="bg-white rounded-2xl p-4 min-w-[280px] flex-shrink-0 text-left hover:bg-[#fafafa] transition-colors"
+        (click)="resume(h)"
+      >
+        <span class="flex items-center justify-between mb-3">
+          <span class="text-gray-900 font-semibold text-sm">#{{ h.id }}</span>
+          <span
+            class="border border-gray-200 text-gray-500 text-xs font-medium px-3 py-1 rounded-full"
+            >{{ h.place }}</span
+          >
+        </span>
+        <span class="block font-semibold text-gray-900 text-lg mb-3">{{ h.customer }}</span>
+        <span class="flex items-center justify-between gap-2 bg-gray-50 rounded-full p-1.5 pr-5">
+          <span class="flex items-center gap-2">
+            <span
+              class="w-11 h-11 rounded-full bg-[color:var(--info-soft)] text-blue-700 flex items-center justify-center"
+            >
+              <i class="hgi-stroke hgi-pause text-lg" aria-hidden="true"></i>
+            </span>
+            <span class="text-blue-700 font-medium text-sm">On Hold</span>
+          </span>
+          <span class="text-gray-500 text-sm flex items-center gap-1">
+            {{ itemsLabel(h.items) }}<span class="sr-only">, tap to resume</span>
+            <i class="hgi-stroke hgi-arrow-right-01 text-sm" aria-hidden="true"></i>
+          </span>
+        </span>
+      </button>
+    }
+    @for (o of activeOrders(); track o.key) {
+      <a
+        routerLink="/orders"
+        [queryParams]="{ view: o.key }"
+        class="bg-white rounded-2xl p-4 min-w-[280px] flex-shrink-0 hover:bg-[#fafafa] transition-colors"
+      >
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-gray-900 font-semibold text-sm">#{{ o.id }}</span>
+          <span
+            class="border border-gray-200 text-gray-500 text-xs font-medium px-3 py-1 rounded-full"
+            >{{ o.place }}</span
+          >
+        </div>
+        <p class="font-semibold text-gray-900 text-lg mb-3">{{ o.customer }}</p>
+        <div class="flex items-center justify-between gap-2 bg-gray-50 rounded-full p-1.5 pr-5">
+          <div class="flex items-center gap-2">
+            <div class="relative w-11 h-11 shrink-0">
+              <svg class="w-11 h-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                <circle cx="22" cy="22" r="18" fill="none" stroke="#e6f9ef" stroke-width="3.5" />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="#00c066"
+                  stroke-width="3.5"
+                  stroke-dasharray="113.1"
+                  [attr.stroke-dashoffset]="113.1 * (1 - o.progress / 100)"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span
+                class="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-[#00994f] tracking-tight"
+                >{{ o.progress }}%</span
+              >
+            </div>
+            <span class="text-[#00994f] font-medium text-sm">On Progress</span>
+          </div>
+          <span class="text-gray-500 text-sm flex items-center gap-1"
+            >{{ o.items }} items
+            <i class="hgi-stroke hgi-arrow-right-01 text-sm" aria-hidden="true"></i
+          ></span>
+        </div>
+      </a>
+    }
+  </div>
+
+  <!-- Menu -->
+  <div>
+    <div class="sticky top-0 z-20 bg-[#f4f5f4] pt-3 -mx-6 px-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <h2 class="text-xl font-semibold text-gray-900">Menu</h2>
+        <div class="relative w-full sm:w-72">
+          <i
+            class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-500"
+            aria-hidden="true"
+          ></i>
+          <input
+            #searchInput
+            type="search"
+            [ngModel]="search()"
+            (ngModelChange)="onSearch($event)"
+            (keydown.escape)="search() && clearSearch(searchInput); $event.stopPropagation()"
+            placeholder="Search menu"
+            aria-label="Search menu"
+            autocomplete="off"
+            class="ui-input ui-input--white ui-input--icon ui-input--lg"
+          />
+        </div>
+      </div>
+      <div class="ui-tabs ui-tabs--underline" aria-label="Menu categories">
+        @for (c of categories(); track c) {
+          <button
+            type="button"
+            class="ui-tab"
+            [attr.aria-pressed]="category() === c"
+            (click)="category.set(c); search.set('')"
+          >
+            {{ c }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="pt-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 2xl:grid-cols-6 gap-x-4 gap-y-6 pb-4">
+        @for (m of menu(); track m.id) {
+          <button
+            type="button"
+            class="product-card group"
+            [class.is-added]="pulseId() === m.id"
+            [disabled]="m.soldOut"
+            (click)="add(m)"
+          >
+            <span class="product-card-img">
+              <img [src]="img(m.image)" alt="" loading="lazy" class="w-full h-36 object-cover" />
+              @if (inOrder().get(m.id); as n) {
+                <span class="product-card-qty" [attr.aria-label]="n + ' in order'">{{ n }}</span>
+              }
+              @if (m.soldOut) {
+                <span class="sold-out-tag">Sold out</span>
+              }
+            </span>
+            <span class="flex items-start justify-between gap-2">
+              <span class="product-card-name font-semibold text-gray-900 text-sm">{{
+                m.name
+              }}</span>
+              <span class="font-semibold text-gray-900 text-base money">{{ m.price | baht }}</span>
+            </span>
+            <span class="block text-xs text-gray-500 mt-0.5">{{ m.note }}</span>
+          </button>
+        }
+      </div>
+      @if (!menu().length) {
+        <div class="menu-empty" role="status">
+          <i class="hgi-stroke hgi-search-remove text-2xl" aria-hidden="true"></i>
+          <p class="text-gray-700">
+            @if (menu$.error()) {
+              Couldn't load the menu.
+              <button type="button" class="ui-link" (click)="menu$.reload()">Try again</button>
+            } @else if (menu$.isLoading()) {
+              Loading the menu…
+            } @else if (search().trim()) {
+              No menu items match “{{ search().trim() }}”.
+            } @else {
+              Nothing in {{ category() }} yet.
+            }
+          </p>
+          @if (search().trim()) {
+            <button
+              type="button"
+              class="ui-btn ui-btn--secondary ui-btn--lg mt-2"
+              (click)="clearSearch(searchInput)"
+            >
+              Clear search
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- ===== CURRENT ORDER (bottom sheet on phones / portrait tablets) ===== -->
+@if (sheetOpen()) {
+  <div class="sheet-backdrop" (click)="closeSheet()"></div>
+}
+<aside
+  id="currentOrder"
+  class="lg:w-96 flex flex-col shrink-0 bg-white rounded-2xl mx-4 mb-4 lg:mx-0 lg:mr-6 lg:mt-4 lg:mb-6 overflow-hidden"
+  aria-labelledby="currentOrderTitle"
+  [class.is-open]="sheetOpen()"
+  [attr.role]="sheetOpen() ? 'dialog' : null"
+  [attr.aria-modal]="sheetOpen() ? 'true' : null"
+>
+  <div class="px-5 pt-4 pb-3 flex items-start justify-between shrink-0">
+    <div>
+      <h2
+        id="currentOrderTitle"
+        tabindex="-1"
+        class="text-lg font-semibold text-gray-900 leading-tight focus:outline-none"
+      >
+        Current Order
+      </h2>
+      <p class="text-xs text-gray-500 mt-0.5">{{ orderLabel() }} · {{ itemsLabel(itemCount()) }}</p>
+    </div>
+    <div class="flex items-center -mr-3 -mt-1.5">
+      <button
+        type="button"
+        class="h-11 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 disabled:opacity-40 disabled:pointer-events-none"
+        [disabled]="!cart().length || busy()"
+        (click)="hold()"
+      >
+        <i class="hgi-stroke hgi-pause" aria-hidden="true"></i>Hold
+      </button>
+      <button
+        type="button"
+        class="h-11 px-3 rounded-lg text-sm font-medium text-gray-600 hover:text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:pointer-events-none"
+        [disabled]="!cart().length"
+        (click)="clearOrder()"
+      >
+        Clear
+      </button>
+      <button
+        type="button"
+        id="sheetClose"
+        class="sheet-only ui-icon-btn ui-icon-btn--lg w-11 h-11"
+        aria-label="Close order"
+        (click)="closeSheet()"
+      >
+        <i class="hgi-stroke hgi-cancel-01" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Order info: customer + the slot that matches the order type -->
+  <div class="px-5 pb-3 shrink-0">
+    <div class="rounded-xl p-2 bg-[#f4f4f5] space-y-2">
+      <div class="flex items-stretch gap-1">
+        <button type="button" class="order-slot flex-1 min-w-0" (click)="openCustomer()">
+          <span class="block text-xs text-gray-600">Customer</span>
+          <span class="flex items-center gap-1 font-semibold text-gray-900 text-sm">
+            <span class="truncate">{{ customer()?.name ?? 'Walk-in customer' }}</span>
+            <i class="hgi-stroke hgi-arrow-down-01 text-xs text-gray-600" aria-hidden="true"></i>
+          </span>
+        </button>
+        @switch (orderType()) {
+          @case ('dine_in') {
+            <button
+              type="button"
+              class="order-slot shrink-0"
+              [class.order-slot--missing]="!tableId()"
+              (click)="openTables()"
+            >
+              <span class="sr-only">Change </span>
+              <span class="block text-xs text-gray-600">Table</span>
+              <span
+                class="order-slot-value flex items-center gap-1 font-semibold text-gray-900 text-sm"
+              >
+                {{ table() || 'Select'
+                }}<i class="hgi-stroke hgi-pencil-edit-02 text-xs" aria-hidden="true"></i>
+              </span>
+            </button>
+          }
+          @case ('takeaway') {
+            <div class="shrink-0 min-h-11 px-2.5 py-1">
+              <span class="block text-xs text-gray-600">Pickup no.</span>
+              <span class="block font-semibold text-gray-900 text-sm">{{
+                pickupNo() ?? 'Given on payment'
+              }}</span>
+            </div>
+          }
+          @case ('delivery') {
+            <button
+              type="button"
+              class="order-slot min-w-0 max-w-[55%]"
+              [class.order-slot--missing]="!delivery()?.address"
+              (click)="openDelivery()"
+            >
+              <span class="block text-xs text-gray-600">Deliver to</span>
+              <span
+                class="order-slot-value flex items-center gap-1 font-semibold text-gray-900 text-sm"
+              >
+                <span class="truncate">{{ delivery()?.address || 'Add address' }}</span>
+                <i class="hgi-stroke hgi-pencil-edit-02 text-xs shrink-0" aria-hidden="true"></i>
+              </span>
+            </button>
+          }
+        }
+      </div>
+      <div class="ui-tabs w-full bg-white" aria-label="Order type">
+        @for (t of orderTypes; track t) {
+          <button
+            type="button"
+            class="ui-tab flex-1"
+            [attr.aria-pressed]="orderType() === t"
+            [disabled]="!!orderKey() && orderType() !== t"
+            (click)="setOrderType(t)"
+          >
+            {{ t | orderTypeLabel }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Items -->
+  <div class="order-items lg:flex-1 lg:overflow-y-auto px-5">
+    @if (sent().length) {
+      <div class="pt-1 pb-2" data-sent>
+        <p class="text-[11px] font-medium uppercase tracking-wider text-gray-400 mb-1">
+          Sent to kitchen
+        </p>
+        @for (s of sent(); track s.id) {
+          <div class="flex justify-between gap-3 py-1.5 text-sm" [class.opacity-50]="s.void">
+            <span class="min-w-0">
+              <span class="text-gray-900" [class.line-through]="s.void"
+                >{{ s.name }} ×{{ s.qty }}</span
+              >
+              @if (s.extras) {
+                <span class="block text-xs text-gray-500 truncate">{{ s.extras }}</span>
+              }
+            </span>
+            <span class="money text-gray-700" [class.line-through]="s.void">{{
+              s.lineTotal | baht
+            }}</span>
+          </div>
+        }
+      </div>
+    }
+    <div class="divide-y divide-gray-100">
+      @for (line of cart(); track $index; let i = $index) {
+        <div class="order-line" [class.order-line--flash]="flashIndex() === i">
+          <button type="button" class="order-line-main" (click)="openModifiers(i)">
+            <img
+              [src]="img(line.item.image)"
+              alt=""
+              class="w-14 h-14 rounded-xl object-cover shrink-0"
+            />
+            <span class="flex-1 min-w-0">
+              <span class="sr-only">Edit </span>
+              <span class="block font-semibold text-gray-900 text-sm truncate">{{
+                line.item.name
+              }}</span>
+              <span class="block text-xs text-gray-500 truncate money"
+                >{{ line.item.note }} · {{ lineTotal(line) / line.qty | baht }} each</span
+              >
+              <span class="order-line-note" [class.order-line-note--empty]="!lineExtras(line)">
+                <i class="hgi-stroke hgi-pencil-edit-02" aria-hidden="true"></i>
+                <span>{{ lineExtras(line) || 'Add modifier or note' }}</span>
+              </span>
+            </span>
+          </button>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <p class="font-semibold text-gray-900 money">{{ lineTotal(line) | baht }}</p>
+            <div class="qty-stepper">
+              <button
+                type="button"
+                class="qty-btn"
+                [class.qty-btn--remove]="line.qty === 1"
+                data-step="-1"
+                [attr.aria-label]="(line.qty === 1 ? 'Remove ' : 'Remove one ') + line.item.name"
+                (click)="changeQty(i, -1)"
+              >
+                <i
+                  class="hgi-stroke"
+                  [class]="line.qty === 1 ? 'hgi-delete-02' : 'hgi-minus-sign'"
+                  aria-hidden="true"
+                ></i>
+              </button>
+              <span class="qty-val">{{ line.qty }}</span>
+              <button
+                type="button"
+                class="qty-btn qty-btn--add"
+                [attr.aria-label]="'Add one ' + line.item.name"
+                (click)="changeQty(i, 1)"
+              >
+                <i class="hgi-stroke hgi-plus-sign" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      } @empty {
+        @if (!sent().length) {
+          <div class="order-empty">
+            <span class="order-empty-icon"
+              ><i class="hgi-stroke hgi-shopping-basket-01" aria-hidden="true"></i
+            ></span>
+            <p class="font-semibold text-gray-900">No items yet</p>
+            <p>Tap a menu item to add it to this order.</p>
+          </div>
+        }
+      }
+    </div>
+    <div class="sr-only" aria-live="polite">{{ announcement() }}</div>
+  </div>
+
+  <!-- Summary -->
+  <div class="px-5 pt-3 pb-4 shrink-0 border-t border-gray-100">
+    <div class="space-y-1.5 text-sm mb-3">
+      <div class="flex justify-between">
+        <span class="text-gray-500">Sub Total</span
+        ><span class="font-medium text-gray-900 money">{{ subtotal() | baht }}</span>
+      </div>
+      <div class="flex justify-between items-center">
+        <span class="text-gray-500">Discount</span>
+        <button
+          type="button"
+          class="ui-link money inline-flex items-center h-9 px-2 -my-2 -mr-2 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:pointer-events-none"
+          [disabled]="!hasItems()"
+          (click)="openDiscount()"
+        >
+          {{ discount() ? '−' + (discount() | baht) : 'Add' }}
+        </button>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-500"
+          >VAT {{ taxPercent() }}%{{ pricesIncludeTax() ? ' (included)' : '' }}</span
+        ><span class="font-medium text-gray-900 money">{{ tax() | baht }}</span>
+      </div>
+      <div
+        class="border-t border-dashed border-gray-300 pt-2 mt-1 flex justify-between items-center"
+      >
+        <span class="text-gray-900 font-medium">Total</span
+        ><span class="font-semibold text-gray-900 text-xl money">{{ total() | baht }}</span>
+      </div>
+    </div>
+    @if (blocker(); as b) {
+      <p class="order-hint" aria-live="polite">
+        <i class="hgi-stroke hgi-alert-circle" aria-hidden="true"></i>{{ b.message }}
+      </p>
+    }
+    <div class="grid grid-cols-2 gap-2 mb-2">
+      <button
+        type="button"
+        class="ui-btn ui-btn--dark ui-btn--lg"
+        [disabled]="!canSend()"
+        (click)="sendToKitchen()"
+      >
+        <i class="hgi-stroke hgi-fire text-base" aria-hidden="true"></i> Send to Kitchen
+      </button>
+      <button
+        type="button"
+        class="ui-btn ui-btn--secondary ui-btn--lg"
+        [disabled]="!hasItems()"
+        (click)="splitOpen.set(true)"
+      >
+        <i class="hgi-stroke hgi-arrow-move-down-right text-base" aria-hidden="true"></i> Split
+      </button>
+    </div>
+    <button
+      type="button"
+      class="ui-btn ui-btn--primary ui-btn--lg w-full"
+      [disabled]="!canCharge()"
+      (click)="openPayment()"
+    >
+      Charge <span class="money">{{ total() | baht }}</span>
+    </button>
+  </div>
+</aside>
+
+<!-- ===== PHONE / PORTRAIT TABLET: order bar opens the sheet ===== -->
+@if (hasItems() && !sheetOpen()) {
+  <div class="order-bar">
+    <button
+      type="button"
+      id="orderBarBtn"
+      class="order-bar-btn"
+      aria-controls="currentOrder"
+      (click)="openSheet()"
+    >
+      <span
+        class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/15 shrink-0"
+        ><i class="hgi-stroke hgi-shopping-basket-01" aria-hidden="true"></i
+      ></span>
+      <span class="flex-1 min-w-0 text-left truncate"
+        >{{ itemsLabel(itemCount())
+        }}<span class="font-normal text-white/70"> · View order</span></span
+      >
+      <span class="h-10 px-4 rounded-xl bg-[color:var(--brand)] inline-flex items-center money">{{
+        total() | baht
+      }}</span>
+    </button>
+  </div>
+}
+
+<!-- ===================== CUSTOMER ===================== -->
+<app-modal [(open)]="customerOpen" title="Customer">
+  <div class="px-6 py-5 space-y-3">
+    <div class="relative">
+      <i
+        class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-500"
+        aria-hidden="true"
+      ></i>
+      <input
+        type="search"
+        [(ngModel)]="customerSearch"
+        placeholder="Search name or phone"
+        aria-label="Search customers"
+        autocomplete="off"
+        class="ui-input ui-input--icon ui-input--lg"
+      />
+    </div>
+    <div class="space-y-1 max-h-72 overflow-y-auto -mx-2 px-2">
+      <button
+        type="button"
+        class="cust-opt"
+        [attr.aria-pressed]="!customer()"
+        (click)="pickCustomer(null)"
+      >
+        <span class="cust-avatar"><i class="hgi-stroke hgi-user" aria-hidden="true"></i></span>
+        <span
+          ><span class="block font-semibold text-gray-900 text-sm">Walk-in customer</span
+          ><span class="block text-xs text-gray-500">No customer details</span></span
+        >
+      </button>
+      @for (c of customerMatches(); track c.id) {
+        <button
+          type="button"
+          class="cust-opt"
+          [attr.aria-pressed]="customer()?.id === c.id"
+          (click)="pickCustomer(c)"
+        >
+          <span class="cust-avatar">{{ initials(c.name) }}</span>
+          <span class="min-w-0"
+            ><span class="block font-semibold text-gray-900 text-sm">{{ c.name }}</span
+            ><span class="block text-xs text-gray-500 truncate">{{
+              c.phone || 'No phone on file'
+            }}</span></span
+          >
+        </button>
+      } @empty {
+        <p class="px-3 py-2 text-sm text-gray-600">
+          {{ customers$.isLoading() ? 'Searching…' : 'No customers match.' }}
+        </p>
+      }
+    </div>
+  </div>
+  <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+    <a routerLink="/customers" class="ui-btn ui-btn--secondary ui-btn--lg mr-auto"
+      ><i class="hgi-stroke hgi-user-add-01" aria-hidden="true"></i>New customer</a
+    >
+    <button
+      type="button"
+      (click)="customerOpen.set(false)"
+      class="ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== DELIVERY DETAILS ===================== -->
+<app-modal [(open)]="deliveryOpen" title="Delivery details">
+  <div class="px-6 py-5 space-y-4">
+    <div>
+      <label for="delPhone" class="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+      <input
+        id="delPhone"
+        type="tel"
+        inputmode="tel"
+        autocomplete="tel"
+        placeholder="08x-xxx-xxxx"
+        [(ngModel)]="draftPhone"
+        class="ui-input ui-input--lg"
+      />
+    </div>
+    <div>
+      <label for="delAddress" class="block text-sm font-medium text-gray-700 mb-2"
+        >Address <span class="font-normal text-gray-500">(required)</span></label
+      >
+      <textarea
+        #addressInput
+        id="delAddress"
+        rows="3"
+        autocomplete="street-address"
+        placeholder="House no., street, area"
+        data-autofocus
+        [(ngModel)]="draftAddress"
+        (ngModelChange)="addressError.set(false)"
+        [attr.aria-invalid]="addressError() || null"
+        aria-describedby="delAddressError"
+        class="ui-input ui-input--textarea"
+      ></textarea>
+      @if (addressError()) {
+        <p id="delAddressError" class="mt-2 text-sm text-red-700">Enter the delivery address.</p>
+      }
+    </div>
+  </div>
+  <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+    <button
+      type="button"
+      (click)="deliveryOpen.set(false)"
+      class="ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      (click)="saveDelivery(addressInput)"
+      class="ui-btn ui-btn--primary ui-btn--lg"
+    >
+      Save
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== DISCOUNT ===================== -->
+<app-modal [(open)]="discountOpen" title="Add Discount" size="sm">
+  <div class="px-6 py-5 space-y-4">
+    <div class="ui-tabs ui-tabs--soft w-full" aria-label="Discount type">
+      <button
+        type="button"
+        class="ui-tab flex-1"
+        [attr.aria-pressed]="draftDiscountMode() === 'percent'"
+        (click)="draftDiscountMode.set('percent')"
+      >
+        Percent %
+      </button>
+      <button
+        type="button"
+        class="ui-tab flex-1"
+        [attr.aria-pressed]="draftDiscountMode() === 'amount'"
+        (click)="draftDiscountMode.set('amount')"
+      >
+        Amount ฿
+      </button>
+    </div>
+    <div>
+      <label for="discountValue" class="block text-sm font-medium text-gray-700 mb-2"
+        >Discount value</label
+      >
+      <!-- preventDefault: focus returns to the Discount button; this Enter must not press it again -->
+      <input
+        id="discountValue"
+        type="number"
+        min="0"
+        inputmode="decimal"
+        [(ngModel)]="draftDiscountValue"
+        placeholder="0"
+        data-autofocus
+        (keydown.enter)="$event.preventDefault(); applyDiscount()"
+        class="ui-input ui-input--lg"
+      />
+    </div>
+  </div>
+  <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+    <button
+      type="button"
+      (click)="discountOpen.set(false)"
+      class="ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+    <button type="button" (click)="applyDiscount()" class="ui-btn ui-btn--primary ui-btn--lg">
+      Apply
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== PAYMENT ===================== -->
+<app-modal [(open)]="paymentOpen" title="Payment" icon="hgi-credit-card">
+  <div class="px-6 py-5 space-y-4">
+    <div class="text-center py-2">
+      <p class="text-sm text-gray-500">Amount due</p>
+      <p class="text-3xl font-semibold text-gray-900 money">{{ dueAmount() | baht: 2 }}</p>
+    </div>
+
+    <div class="flex items-center justify-between">
+      <span class="text-sm font-medium text-gray-700">Payment method</span>
+      <label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+        <span>Split payment</span>
+        <span class="switch"
+          ><input type="checkbox" [(ngModel)]="splitPay" /><span class="slider"></span
+        ></span>
+      </label>
+    </div>
+
+    @if (!splitPay()) {
+      <div class="grid grid-cols-3 gap-2" aria-label="Payment method">
+        @for (m of payMethods; track m.value) {
+          <button
+            type="button"
+            class="pay-method"
+            [attr.aria-pressed]="payMethod() === m.value"
+            (click)="payMethod.set(m.value)"
+          >
+            <i class="hgi-stroke {{ m.icon }}" aria-hidden="true"></i>{{ m.label }}
+          </button>
+        }
+      </div>
+
+      @if (payMethod() === 'cash') {
+        <div class="space-y-3">
+          <div>
+            <label for="cashReceived" class="block text-sm font-medium text-gray-700 mb-2"
+              >Cash received
+              <span class="font-normal text-gray-500">(leave empty for exact amount)</span></label
+            >
+            <input
+              id="cashReceived"
+              type="number"
+              min="0"
+              inputmode="decimal"
+              [(ngModel)]="cashReceived"
+              placeholder="0.00"
+              data-autofocus
+              class="ui-input ui-input--lg"
+            />
+          </div>
+          <div class="flex flex-wrap gap-2" aria-label="Quick cash amounts">
+            @for (q of quickCash(); track q.label) {
+              <button type="button" class="quick-cash" (click)="setCash(q.value)">
+                {{ q.label }}
+              </button>
+            }
+          </div>
+          <div
+            class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3"
+            aria-live="polite"
+          >
+            <span class="text-sm text-gray-500">{{ shortBy() ? 'Still due' : 'Change' }}</span>
+            <span class="font-semibold money" [class]="shortBy() ? 'pay-short' : 'text-gray-900'">{{
+              shortBy() || change() | baht: 2
+            }}</span>
+          </div>
+        </div>
+      } @else {
+        <p class="text-sm text-gray-700 bg-gray-50 rounded-xl px-4 py-3">{{ payNote() }}</p>
+      }
+    } @else {
+      <div class="space-y-3">
+        @for (row of splitRows; track row.label) {
+          <div class="flex items-center gap-2">
+            <span class="w-14 text-sm text-gray-500 flex items-center gap-1"
+              ><i class="hgi-stroke {{ row.icon }}" aria-hidden="true"></i
+            ></span>
+            <span class="text-sm font-medium text-gray-700 flex-1">{{ row.label }}</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              [attr.aria-label]="row.label + ' amount'"
+              [ngModel]="row.amount()"
+              (ngModelChange)="row.amount.set($event ?? 0)"
+              class="w-32 ui-input ui-input--lg text-right"
+            />
+          </div>
+        }
+        <div
+          class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3"
+          aria-live="polite"
+        >
+          <span class="text-sm text-gray-500">{{ remaining() < 0 ? 'Over by' : 'Remaining' }}</span>
+          <span
+            class="font-semibold money"
+            [class]="remaining() === 0 ? 'text-[color:var(--brand-text)]' : 'pay-short'"
+            >{{ (remaining() < 0 ? -remaining() : remaining()) | baht: 2 }}</span
+          >
+        </div>
+      </div>
+    }
+  </div>
+  <div class="flex gap-3 p-5 border-t border-gray-100">
+    <button
+      type="button"
+      (click)="paymentOpen.set(false)"
+      class="flex-1 ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+    <button
+      type="button"
+      id="completePayment"
+      (click)="completePayment()"
+      [disabled]="!canComplete()"
+      class="flex-1 ui-btn ui-btn--primary ui-btn--lg"
+    >
+      Complete &amp; Print
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== RECEIPT ===================== -->
+<app-modal [(open)]="receiptOpen" (closed)="newOrder()" size="xs">
+  <div class="px-6 py-6 text-center border-b border-dashed border-gray-200">
+    <div
+      class="w-14 h-14 rounded-xl bg-[color:var(--brand-soft)] text-[color:var(--brand-text)] flex items-center justify-center mx-auto mb-3"
+    >
+      <i class="hgi-stroke hgi-checkmark-circle-02 text-2xl" aria-hidden="true"></i>
+    </div>
+    <h3 class="font-semibold text-gray-900">{{ storeName() }}</h3>
+    <p class="text-xs text-gray-500">{{ storeAddress() }}</p>
+    <p class="text-xs text-gray-500 mt-1">
+      {{ receiptNo() }} · {{ orderLabel() }} · {{ paidAt() | date: 'dd MMM yyyy HH:mm' }} ·
+      {{ placeLabel(orderType(), table()) }}{{ customer() ? ' · ' + customer()!.name : '' }}
+    </p>
+  </div>
+  <div class="px-6 py-4 text-sm space-y-2">
+    @for (line of receiptLines(); track line.id) {
+      <div class="flex justify-between gap-3 text-gray-600">
+        <span
+          >{{ line.name }} ×{{ line.qty }}
+          @if (line.extras) {
+            <span class="block text-xs text-gray-500">{{ line.extras }}</span>
+          }
+        </span>
+        <span class="money">{{ line.lineTotal | baht }}</span>
+      </div>
+    }
+    <div class="flex justify-between text-gray-600 pt-2 border-t border-dashed border-gray-200">
+      <span>Sub Total</span><span class="money">{{ subtotal() | baht }}</span>
+    </div>
+    @if (discount()) {
+      <div class="flex justify-between text-gray-600">
+        <span>Discount</span><span class="money">−{{ discount() | baht }}</span>
+      </div>
+    }
+    <div class="flex justify-between text-gray-600">
+      <span>VAT {{ taxPercent() }}%{{ pricesIncludeTax() ? ' (included)' : '' }}</span
+      ><span class="money">{{ tax() | baht: 2 }}</span>
+    </div>
+    <div
+      class="flex justify-between font-semibold text-gray-900 pt-2 border-t border-dashed border-gray-200"
+    >
+      <span>Total</span><span class="money">{{ total() | baht: 2 }}</span>
+    </div>
+    <p class="pt-2 text-xs text-gray-500">Paid by {{ paidBy() }}</p>
+  </div>
+  <div class="flex gap-3 p-5 border-t border-gray-100">
+    <button type="button" (click)="newOrder()" class="flex-1 ui-btn ui-btn--secondary ui-btn--lg">
+      Close
+    </button>
+    <button
+      type="button"
+      (click)="print()"
+      class="flex-1 ui-btn ui-btn--primary ui-btn--lg"
+      data-autofocus
+    >
+      <i class="hgi-stroke hgi-printer text-base" aria-hidden="true"></i> Print
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== MODIFIERS ===================== -->
+<app-modal [(open)]="modifierOpen" title="Modifiers" [subtitle]="editingName()">
+  <div class="px-6 py-5 space-y-4">
+    <div>
+      <p class="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2">Modifiers</p>
+      <div class="flex flex-wrap gap-2">
+        @for (m of modifierOptions(); track m.id) {
+          <button
+            type="button"
+            class="mod-chip"
+            [attr.aria-pressed]="draftMods().includes(m.id)"
+            [disabled]="!m.available && !draftMods().includes(m.id)"
+            (click)="toggleMod(m)"
+          >
+            {{ m.name }}
+            @if (m.priceDelta) {
+              <span class="text-gray-500"> +{{ m.priceDelta | baht }}</span>
+            }
+          </button>
+        } @empty {
+          <p class="text-sm text-gray-500">
+            This item has no modifiers. Add some on the Products screen.
+          </p>
+        }
+      </div>
+    </div>
+    <div>
+      <label for="modNote" class="block text-sm font-medium text-gray-700 mb-2"
+        >Special instructions</label
+      >
+      <textarea
+        id="modNote"
+        rows="2"
+        [(ngModel)]="draftNote"
+        placeholder="e.g. allergy note for the kitchen"
+        class="ui-input ui-input--textarea py-2.5"
+      ></textarea>
+    </div>
+  </div>
+  <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+    <button
+      type="button"
+      (click)="modifierOpen.set(false)"
+      class="ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+    <button type="button" (click)="saveModifiers()" class="ui-btn ui-btn--primary ui-btn--lg">
+      Save
+    </button>
+  </div>
+</app-modal>
+
+<!-- ===================== TABLE PICK ===================== -->
+<app-modal [(open)]="tableOpen" title="Select table">
+  <div class="px-6 py-5">
+    <div class="grid grid-cols-4 sm:grid-cols-5 gap-2">
+      @for (t of tables(); track t.id) {
+        <button
+          type="button"
+          class="tp"
+          [disabled]="t.status !== 'available' && t.status !== 'reserved'"
+          [attr.aria-pressed]="tableId() === t.id"
+          [attr.data-autofocus]="tableId() === t.id ? '' : null"
+          (click)="pickTable(t)"
+        >
+          {{ t.name
+          }}<small>{{
+            t.status === 'available'
+              ? t.seats + ' seats'
+              : t.status === 'reserved'
+                ? (t.reservation?.time ?? '') + ' ' + tableStatus[t.status]
+                : tableStatus[t.status]
+          }}</small>
+        </button>
+      }
+    </div>
+  </div>
+</app-modal>
+
+<!-- ===================== SPLIT BILL ===================== -->
+<app-modal [(open)]="splitOpen" title="Split Bill" size="sm">
+  <div class="px-6 py-5 space-y-4">
+    <div class="ui-tabs ui-tabs--soft w-full" aria-label="Split method">
+      <button
+        type="button"
+        class="ui-tab flex-1"
+        [attr.aria-pressed]="splitMode() === 'even'"
+        (click)="splitMode.set('even')"
+      >
+        Split evenly
+      </button>
+      <button
+        type="button"
+        class="ui-tab flex-1"
+        [attr.aria-pressed]="splitMode() === 'item'"
+        (click)="splitMode.set('item')"
+      >
+        By item
+      </button>
+    </div>
+    <div>
+      <label for="guests" class="block text-sm font-medium text-gray-700 mb-2"
+        >Number of guests</label
+      >
+      <input
+        id="guests"
+        type="number"
+        min="1"
+        inputmode="numeric"
+        [(ngModel)]="guests"
+        class="ui-input ui-input--lg"
+      />
+    </div>
+    <div class="bg-gray-50 rounded-xl divide-y divide-gray-100">
+      <div class="flex items-center justify-between px-4 py-3 text-sm">
+        <span class="text-gray-500">Total</span
+        ><span class="font-semibold text-gray-900 money">{{ total() | baht: 2 }}</span>
+      </div>
+      <div class="flex items-center justify-between px-4 py-3 text-sm">
+        <span class="text-gray-500">Per guest</span
+        ><span class="font-semibold text-[color:var(--brand-text)] money">{{
+          perGuest() | baht: 2
+        }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+    <button
+      type="button"
+      (click)="splitOpen.set(false)"
+      class="ui-btn ui-btn--secondary ui-btn--lg"
+    >
+      Cancel
+    </button>
+    <button type="button" (click)="printSplit()" class="ui-btn ui-btn--primary ui-btn--lg">
+      Print Split Bills
+    </button>
+  </div>
+</app-modal>

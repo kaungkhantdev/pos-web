@@ -1,0 +1,536 @@
+<div class="p-6 max-w-[1600px] mx-auto">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 page-head">
+    <div>
+      <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">
+        Staff
+      </h1>
+      <p class="text-[15px] text-gray-500 mt-1">Manage staff accounts, roles and who did what.</p>
+    </div>
+    @if (tab() === 'staff') {
+      <button type="button" (click)="openCreate()" class="ui-btn ui-btn--primary">
+        <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Staff
+      </button>
+    }
+    <app-header-tools />
+  </div>
+
+  <!-- Tabs -->
+  <div class="ui-tabs mb-4 max-w-full overflow-x-auto" role="tablist" aria-label="Staff sections">
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="'tab-' + t.id"
+        [attr.aria-selected]="tab() === t.id"
+        [attr.aria-controls]="'panel-' + t.id"
+        (click)="tab.set(t.id)"
+        class="ui-tab"
+      >
+        {{ t.label }}
+      </button>
+    }
+  </div>
+
+  @switch (tab()) {
+    @case ('roles') {
+      <app-roles id="panel-roles" role="tabpanel" aria-labelledby="tab-roles" />
+    }
+    @case ('activity') {
+      <app-activity-log id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" />
+    }
+    @default {
+      <!-- Staff -->
+      <div
+        id="panel-staff"
+        role="tabpanel"
+        aria-labelledby="tab-staff"
+        class="bg-white rounded-2xl overflow-hidden"
+      >
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div class="relative w-full max-w-xs">
+            <i
+              class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400"
+              aria-hidden="true"
+            ></i>
+            <input
+              type="search"
+              placeholder="Search staff"
+              aria-label="Search by name, username or email"
+              [value]="search()"
+              (input)="onSearch($any($event.target).value)"
+              class="ui-input ui-input--white ui-input--icon"
+            />
+          </div>
+          <div class="flex items-center gap-2">
+            <select
+              aria-label="Filter by role"
+              (change)="onRole($any($event.target).value)"
+              class="ui-input ui-input--sm w-auto"
+            >
+              <option value="" [selected]="roleFilter() === null">All roles</option>
+              @for (r of store.roles(); track r.id) {
+                <option [value]="r.id" [selected]="roleFilter() === r.id">{{ r.name }}</option>
+              }
+            </select>
+            <select
+              aria-label="Filter by status"
+              (change)="onStatus($any($event.target).value)"
+              class="ui-input ui-input--sm w-auto"
+            >
+              <option value="" [selected]="!statusFilter()">All statuses</option>
+              <option value="active" [selected]="statusFilter() === 'active'">Active</option>
+              <option value="locked" [selected]="statusFilter() === 'locked'">Locked</option>
+              <option value="disabled" [selected]="statusFilter() === 'disabled'">Disabled</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr
+                class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100"
+              >
+                <th class="text-left font-medium px-5 py-3">User</th>
+                <th class="text-left font-medium px-5 py-3">Email</th>
+                <th class="text-left font-medium px-5 py-3">Role</th>
+                <th class="text-left font-medium px-5 py-3">Status</th>
+                <th class="text-left font-medium px-5 py-3">Last sign-in</th>
+                <th class="text-right font-medium px-5 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              @for (u of rows(); track u.id) {
+                @let me = u.id === meId();
+                @let st = status(u);
+                <tr class="hover:bg-gray-50" [attr.data-user]="u.username">
+                  <td class="px-5 py-4">
+                    <div class="flex items-center gap-3">
+                      <span
+                        class="w-10 h-10 rounded-full font-semibold text-sm flex items-center justify-center shrink-0 {{
+                          tone(u)
+                        }}"
+                        >{{ initials(u) }}</span
+                      >
+                      <div class="min-w-0">
+                        <p
+                          class="font-semibold text-gray-900 flex items-center gap-2 whitespace-nowrap"
+                        >
+                          {{ u.name }}
+                          @if (me) {
+                            <span
+                              class="text-[10px] font-semibold uppercase text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded"
+                              >You</span
+                            >
+                          }
+                        </p>
+                        <p class="text-xs text-gray-400">&#64;{{ u.username }}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-5 py-4 text-gray-600">{{ u.email }}</td>
+                  <td class="px-5 py-4">
+                    <div class="flex flex-wrap gap-1">
+                      @for (r of rolesOf(u); track r.id) {
+                        <span
+                          class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{
+                            r.badge
+                          }}"
+                          >{{ r.name }}</span
+                        >
+                      }
+                    </div>
+                  </td>
+                  <td class="px-5 py-4" [attr.data-status]="st">
+                    @switch (st) {
+                      @case ('locked') {
+                        <span
+                          class="inline-flex items-center gap-1 bg-amber-50 text-amber-600 text-xs font-medium px-2.5 py-1 rounded-full"
+                        >
+                          <i
+                            class="hgi-stroke hgi-square-lock-02 text-xs leading-none"
+                            aria-hidden="true"
+                          ></i
+                          >Locked
+                        </span>
+                        <p class="text-xs text-gray-400 mt-1.5 whitespace-nowrap">
+                          Until {{ clock(u.lockedUntil!) }} · {{ u.failedAttempts }} failed sign-ins
+                        </p>
+                      }
+                      @case ('disabled') {
+                        <span
+                          class="bg-gray-100 text-gray-500 text-xs font-medium px-2.5 py-1 rounded-full"
+                          >Disabled</span
+                        >
+                      }
+                      @default {
+                        <span
+                          class="bg-green-50 text-green-600 text-xs font-medium px-2.5 py-1 rounded-full"
+                          >Active</span
+                        >
+                      }
+                    }
+                  </td>
+                  <td class="px-5 py-4 text-gray-500 whitespace-nowrap">
+                    @if (u.lastLoginAt) {
+                      {{ when(u.lastLoginAt) }}
+                    } @else {
+                      <span class="text-gray-300">Never</span>
+                    }
+                  </td>
+                  <td class="px-5 py-4">
+                    <div class="flex items-center justify-end gap-1">
+                      @if (st === 'locked') {
+                        <button
+                          type="button"
+                          (click)="unlock(u)"
+                          title="Unlock account"
+                          data-action="unlock"
+                          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold"
+                        >
+                          <i
+                            class="hgi-stroke hgi-square-unlock-02 text-sm leading-none"
+                            aria-hidden="true"
+                          ></i
+                          >Unlock
+                        </button>
+                      }
+                      @if (st === 'disabled') {
+                        <button
+                          type="button"
+                          (click)="enable(u)"
+                          title="Enable account"
+                          [attr.aria-label]="'Enable ' + u.name"
+                          data-action="enable"
+                          class="ui-icon-btn ui-icon-btn--success"
+                        >
+                          <i class="hgi-stroke hgi-user-check-01 text-base" aria-hidden="true"></i>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          (click)="disable(u)"
+                          [disabled]="me"
+                          [attr.aria-label]="'Disable ' + u.name"
+                          data-action="disable"
+                          [title]="me ? 'You cannot disable your own account' : 'Disable account'"
+                          class="ui-icon-btn ui-icon-btn--warning disabled:opacity-30 disabled:pointer-events-none"
+                        >
+                          <i class="hgi-stroke hgi-user-block-01 text-base" aria-hidden="true"></i>
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        (click)="openReset(u)"
+                        [attr.aria-label]="'Reset password for ' + u.name"
+                        title="Reset password"
+                        class="ui-icon-btn ui-icon-btn--info"
+                      >
+                        <i class="hgi-stroke hgi-key-01 text-base" aria-hidden="true"></i>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="openEdit(u)"
+                        [attr.aria-label]="'Edit ' + u.name"
+                        title="Edit"
+                        class="ui-icon-btn ui-icon-btn--brand"
+                      >
+                        <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="remove(u)"
+                        [disabled]="me"
+                        [attr.aria-label]="'Delete ' + u.name"
+                        [title]="me ? 'You cannot delete your own account' : 'Delete'"
+                        class="ui-icon-btn ui-icon-btn--danger disabled:opacity-30 disabled:pointer-events-none"
+                      >
+                        <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="px-5 py-12 text-center text-gray-400">
+                    @if (store.loadFailed()) {
+                      Couldn't load staff.
+                      <button type="button" class="ui-link" (click)="store.load()">
+                        Try again
+                      </button>
+                    } @else if (store.loading()) {
+                      Loading staff…
+                    } @else {
+                      <i
+                        class="hgi-stroke hgi-user-multiple-02 text-2xl block mb-2"
+                        aria-hidden="true"
+                      ></i>
+                      No staff match your search.
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex items-center justify-between px-5 py-3 text-sm text-gray-500">
+          <span>Showing {{ rows().length }} of {{ filtered().length }} users</span>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous page"
+              [disabled]="page() <= 1"
+              (click)="goTo(page() - 1)"
+              class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40"
+            >
+              <i class="hgi-stroke hgi-arrow-left-01" aria-hidden="true"></i>
+            </button>
+            @for (n of pages(); track n) {
+              <button
+                type="button"
+                (click)="goTo(n)"
+                [attr.aria-current]="n === page() ? 'page' : null"
+                class="ui-icon-btn ui-icon-btn--outline ui-icon-btn--dark text-xs font-semibold"
+              >
+                {{ n }}
+              </button>
+            }
+            <button
+              type="button"
+              aria-label="Next page"
+              [disabled]="page() >= pageCount()"
+              (click)="goTo(page() + 1)"
+              class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40"
+            >
+              <i class="hgi-stroke hgi-arrow-right-01" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  }
+</div>
+
+<!-- ===================== CREATE / EDIT ===================== -->
+<app-modal
+  [(open)]="formOpen"
+  [title]="editing() ? 'Edit Staff' : 'Add Staff'"
+  [icon]="editing() ? 'hgi-pencil-edit-02' : 'hgi-add-01'"
+>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @let f = form.controls;
+    <div class="px-6 py-5 space-y-4">
+      <div>
+        <label for="uName" class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+        <input
+          id="uName"
+          type="text"
+          formControlName="name"
+          placeholder="e.g. Nok Phan"
+          maxlength="80"
+          [attr.aria-invalid]="invalid(f.name)"
+          class="ui-input"
+        />
+        @if (invalid(f.name)) {
+          <p class="text-xs text-red-600 mt-1.5">Enter the staff member's name.</p>
+        }
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="uUsername" class="block text-sm font-medium text-gray-700 mb-2"
+            >Username</label
+          >
+          <input
+            id="uUsername"
+            type="text"
+            formControlName="username"
+            placeholder="e.g. nok"
+            maxlength="30"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            [attr.aria-invalid]="invalid(f.username)"
+            class="ui-input"
+          />
+          @if (invalid(f.username)) {
+            <p class="text-xs text-red-600 mt-1.5">
+              @if (f.username.hasError('duplicate')) {
+                This username is taken.
+              } @else {
+                3–30 lowercase letters, numbers, dots or dashes.
+              }
+            </p>
+          }
+        </div>
+        <div>
+          <label for="uEmail" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+          <input
+            id="uEmail"
+            type="email"
+            formControlName="email"
+            placeholder="name@astronity.co"
+            autocomplete="off"
+            [attr.aria-invalid]="invalid(f.email)"
+            class="ui-input"
+          />
+          @if (invalid(f.email)) {
+            <p class="text-xs text-red-600 mt-1.5">
+              @if (f.email.hasError('duplicate')) {
+                Another account already uses this email.
+              } @else {
+                Enter a valid email address.
+              }
+            </p>
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="uRole" class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+        <select id="uRole" formControlName="roleId" class="ui-input">
+          @for (r of store.roles(); track r.id) {
+            <option [ngValue]="r.id">{{ r.name }}</option>
+          }
+        </select>
+        <p class="text-xs text-gray-400 mt-1.5">
+          What they can do comes from the role.
+          <button
+            type="button"
+            (click)="goToRoles()"
+            class="font-medium text-[#00994f] hover:underline"
+            data-edit-roles
+          >
+            Edit roles
+          </button>
+        </p>
+      </div>
+
+      @if (!editing()) {
+        <div>
+          <label for="uPassword" class="block text-sm font-medium text-gray-700 mb-2"
+            >Temporary Password</label
+          >
+          <ng-container
+            *ngTemplateOutlet="
+              passwordField;
+              context: {
+                control: f.password,
+                id: 'uPassword',
+                show: showPassword(),
+                toggle: showPassword,
+                fill: 'create',
+              }
+            "
+          />
+        </div>
+      }
+    </div>
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="formOpen.set(false)" class="ui-btn ui-btn--secondary">
+        Cancel
+      </button>
+      <button type="submit" class="ui-btn ui-btn--primary">
+        {{ editing() ? 'Save Changes' : 'Create User' }}
+      </button>
+    </div>
+  </form>
+</app-modal>
+
+<!-- ===================== RESET PASSWORD ===================== -->
+<app-modal [(open)]="resetOpen" title="Reset Password" icon="hgi-key-01" size="sm">
+  <form [formGroup]="resetForm" (ngSubmit)="saveReset()" novalidate>
+    <div class="px-6 py-5 space-y-4">
+      <p class="text-sm text-gray-500">
+        Set a new password for
+        <span class="font-semibold text-gray-700">{{ resetting()?.name }}</span
+        >. This also unlocks the account.
+      </p>
+      <div>
+        <label for="rPassword" class="block text-sm font-medium text-gray-700 mb-2"
+          >New Password</label
+        >
+        <ng-container
+          *ngTemplateOutlet="
+            passwordField;
+            context: {
+              control: resetForm.controls.password,
+              id: 'rPassword',
+              show: showReset(),
+              toggle: showReset,
+              fill: 'reset',
+            }
+          "
+        />
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="resetOpen.set(false)" class="ui-btn ui-btn--secondary">
+        Cancel
+      </button>
+      <button type="submit" class="ui-btn ui-btn--primary">Reset</button>
+    </div>
+  </form>
+</app-modal>
+
+<!-- Password input with show/hide, generate and copy -->
+<ng-template
+  #passwordField
+  let-control="control"
+  let-id="id"
+  let-show="show"
+  let-toggle="toggle"
+  let-fill="fill"
+>
+  <div class="relative">
+    <input
+      [id]="id"
+      [type]="show ? 'text' : 'password'"
+      [formControl]="control"
+      placeholder="••••••••"
+      autocomplete="new-password"
+      [attr.aria-invalid]="invalid(control)"
+      class="ui-input pl-4 pr-24"
+    />
+    <div class="absolute inset-y-0 right-1 flex items-center gap-0.5">
+      <button
+        type="button"
+        (click)="toggle.set(!show)"
+        [attr.aria-label]="show ? 'Hide password' : 'Show password'"
+        class="ui-icon-btn hover:text-gray-600"
+      >
+        <i class="hgi-stroke {{ show ? 'hgi-view-off-slash' : 'hgi-view' }}" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        (click)="copy(control.value)"
+        [disabled]="!control.value"
+        aria-label="Copy password"
+        class="ui-icon-btn hover:text-gray-600 disabled:opacity-30"
+      >
+        <i class="hgi-stroke hgi-copy-01" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        (click)="fill === 'create' ? fillPassword() : fillReset()"
+        aria-label="Generate password"
+        title="Generate"
+        class="w-8 h-8 rounded-lg text-[#00994f] hover:bg-[#00c066]/10 flex items-center justify-center"
+      >
+        <i class="hgi-stroke hgi-magic-wand-01" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+  @if (invalid(control)) {
+    <p class="text-xs text-red-600 mt-1.5">At least 8 characters, with a letter and a number.</p>
+  } @else {
+    <p class="text-xs text-gray-400 mt-1.5">
+      Share it with the staff member; they should change it after signing in.
+    </p>
+  }
+</ng-template>

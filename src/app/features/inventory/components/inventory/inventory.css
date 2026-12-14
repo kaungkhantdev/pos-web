@@ -1,0 +1,54 @@
+/* Same as the <style> block in pos-ui-kit/restaurant/inventory/index.html */
+
+/* Segmented switch (Ingredients | Bought-in items) */
+.inv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #f3f4f6;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.inv-seg button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6b7280;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.inv-seg button:hover {
+  color: #111827;
+}
+.inv-seg button[aria-pressed='true'] {
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+.inv-seg button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+/* Ingredient / bought-in tag under an item name */
+.inv-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #9ca3af;
+  white-space: nowrap;
+}
+.inv-kind i {
+  font-size: 12px;
+  line-height: 1;
+}
+.inv-kind-product {
+  color: var(--brand-text);
+}

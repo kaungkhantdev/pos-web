@@ -1,0 +1,580 @@
+<div class="p-6 max-w-[1600px] mx-auto">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 page-head">
+    <div>
+      <h1 class="text-2xl sm:text-[28px] leading-tight font-semibold tracking-tight text-gray-900">Menu Items</h1>
+      <p class="text-[15px] text-gray-500 mt-1">Manage your menu items, pricing and availability.</p>
+    </div>
+    <button type="button" (click)="tab() === 'items' ? openCreate() : openModCreate()"
+            class="ui-btn ui-btn--primary">
+      <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> {{ tab() === 'items' ? 'Add Menu Item' : 'Add Modifier' }}
+    </button>
+    <app-header-tools />
+  </div>
+
+  <!-- Tabs -->
+  <div class="ui-tabs mb-4" role="tablist">
+    <button type="button" role="tab" id="tabItems" aria-controls="panelItems" [attr.aria-selected]="tab() === 'items'"
+            (click)="tab.set('items')"
+            class="ui-tab">Menu Items</button>
+    <button type="button" role="tab" id="tabModifiers" aria-controls="panelModifiers" [attr.aria-selected]="tab() === 'modifiers'"
+            (click)="tab.set('modifiers')"
+            class="ui-tab">Modifiers</button>
+  </div>
+
+  @if (tab() === 'items') {
+  <!-- Table card -->
+  <div id="panelItems" role="tabpanel" aria-labelledby="tabItems" class="bg-white rounded-2xl overflow-hidden">
+
+    <!-- Toolbar -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
+      <div class="relative w-full max-w-xs">
+        <i class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400" aria-hidden="true"></i>
+        <input type="search" placeholder="Search menu items" aria-label="Search by name, code or barcode"
+               [formControl]="searchControl"
+               class="ui-input ui-input--white ui-input--icon" />
+      </div>
+      <div class="flex items-center gap-2">
+        <select aria-label="Category" (change)="onCategory($any($event.target).value)"
+                class="ui-input ui-input--sm w-auto">
+          <option value="" [selected]="categoryFilter() === null">All Categories</option>
+          @for (c of categories(); track c.id) {
+            <option [value]="c.id" [selected]="categoryFilter() === c.id">{{ c.name }}</option>
+          }
+        </select>
+        <select aria-label="Station" (change)="onStation($any($event.target).value)"
+                class="ui-input ui-input--sm w-auto">
+          <option value="" [selected]="stationFilter() === null">All Stations</option>
+          @for (st of stations(); track st.id) {
+            <option [value]="st.id" [selected]="stationFilter() === st.id">{{ st.name }}</option>
+          }
+        </select>
+
+        <div class="relative shrink-0">
+          <button type="button" aria-label="Filter by status" [attr.aria-expanded]="filterOpen()"
+                  (click)="filterOpen.set(!filterOpen())"
+                  class="w-10 h-10 rounded-xl border flex items-center justify-center hover:bg-gray-50"
+                  [class]="status() === 'all' ? 'border-gray-200 bg-white text-gray-400' : 'border-[#00c066] bg-[#00c066]/10 text-[#00994f]'">
+            <i class="hgi-stroke hgi-filter-horizontal text-lg" aria-hidden="true"></i>
+          </button>
+          @if (filterOpen()) {
+            <div class="fixed inset-0 z-10" (click)="filterOpen.set(false)"></div>
+            <div class="absolute right-0 mt-2 w-52 bg-white rounded-xl border border-gray-100 shadow-lg p-1 z-20" role="menu">
+              @for (o of statusOptions; track o.value) {
+                <button type="button" role="menuitemradio" [attr.aria-checked]="status() === o.value"
+                        class="w-full flex items-center justify-between px-3 h-9 rounded-lg text-sm hover:bg-gray-50"
+                        [class]="status() === o.value ? 'text-[#00994f] font-semibold' : 'text-gray-600'"
+                        (click)="setStatus(o.value)">
+                  {{ o.label }}
+                  @if (status() === o.value) { <i class="hgi-stroke hgi-tick-02" aria-hidden="true"></i> }
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[820px] text-sm">
+        <thead>
+        <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+          <th class="text-left font-medium px-5 py-3">Item</th>
+          <th class="text-left font-medium px-5 py-3">Item Code</th>
+          <th class="text-left font-medium px-5 py-3">Category</th>
+          <th class="text-left font-medium px-5 py-3">Send to</th>
+          <th class="text-left font-medium px-5 py-3">Price</th>
+          <th class="text-left font-medium px-5 py-3">Stock</th>
+          <th class="text-left font-medium px-5 py-3">Status</th>
+          <th class="text-right font-medium px-5 py-3">Actions</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100" [attr.aria-busy]="loading()" [class.opacity-60]="loading()">
+          @for (p of rows(); track p.id) {
+            <tr class="hover:bg-gray-50">
+              <td class="px-5 py-4">
+                <div class="flex items-center gap-3">
+                  @if (p.imageUrl) {
+                    <img [src]="p.imageUrl" [alt]="p.name" class="w-10 h-10 rounded-full object-cover shrink-0" />
+                  } @else {
+                    <span class="w-10 h-10 rounded-full font-semibold text-sm flex items-center justify-center shrink-0 {{ tone(p) }}">{{ p.name.charAt(0) }}</span>
+                  }
+                  <div class="min-w-0">
+                    <p class="font-semibold text-gray-900">{{ p.name }}</p>
+                    @if (p.modifiers.length) {
+                      <p class="text-xs text-gray-400 truncate max-w-[220px]">{{ p.modifiers.length }} modifiers</p>
+                    }
+                  </div>
+                </div>
+              </td>
+              <td class="px-5 py-4 text-gray-600 whitespace-nowrap">
+                {{ p.sku || '—' }}
+                @if (p.barcode) { <br /><span class="text-xs text-gray-400">{{ p.barcode }}</span> }
+              </td>
+              <td class="px-5 py-4 text-gray-600">{{ p.categoryName || '—' }}</td>
+              <td class="px-5 py-4">
+                @if (p.stationName) {
+                  <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap bg-gray-100 text-gray-600">{{ p.stationName }}</span>
+                } @else { <span class="text-gray-400">—</span> }
+              </td>
+              <td class="px-5 py-4 text-gray-900 font-medium">{{ p.price | baht }}</td>
+              <td class="px-5 py-4">
+                @if (p.trackStock) {
+                  <span class="text-xs font-medium px-2.5 py-1 rounded-full whitespace-nowrap {{ stockBadge[stockLevel(p.stockQty)] }}">{{ stockText(p) }}</span>
+                } @else {
+                  <span class="text-xs text-gray-500 whitespace-nowrap">Recipe · {{ p.recipe.length }} ingredient{{ p.recipe.length === 1 ? '' : 's' }}</span>
+                }
+              </td>
+              <td class="px-5 py-4">
+                <button type="button" (click)="toggleAvailable(p)" [attr.aria-pressed]="p.isAvailable"
+                        [title]="p.isAvailable ? 'Click to mark unavailable' : 'Click to make available'"
+                        class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full transition-colors"
+                        [class]="p.isAvailable ? 'bg-green-50 text-green-600 hover:bg-green-100' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'">
+                  <span class="w-1.5 h-1.5 rounded-full" [class]="p.isAvailable ? 'bg-green-500' : 'bg-gray-400'"></span>
+                  {{ p.isAvailable ? 'Available' : 'Unavailable' }}
+                </button>
+              </td>
+              <td class="px-5 py-4">
+                <div class="flex items-center justify-end gap-1">
+                  <button type="button" (click)="openEdit(p)" [attr.aria-label]="'Edit ' + p.name"
+                          class="ui-icon-btn ui-icon-btn--brand">
+                    <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" (click)="remove(p)" [attr.aria-label]="'Delete ' + p.name"
+                          class="ui-icon-btn ui-icon-btn--danger">
+                    <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="px-5 py-12 text-center text-gray-400">
+                @if (loading()) { Loading menu items… }
+                @else if (list.error()) { Menu items couldn't be loaded. <button type="button" class="text-[#00994f] font-medium hover:underline" (click)="list.reload()">Try again</button> }
+                @else {
+                  <i class="hgi-stroke hgi-restaurant-01 text-2xl block mb-2" aria-hidden="true"></i>
+                  @if (hasFilters()) { No menu items match your filters. }
+                  @else { No menu items yet. Add your first one. }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Footer -->
+    @if (pagination(); as pg) {
+      <div class="flex items-center justify-between px-5 py-3 text-sm text-gray-500" data-pager>
+        <span>
+          {{ pg.totalElements }} {{ pg.totalElements === 1 ? 'item' : 'items' }}
+          @if (pg.totalPages > 1) { · Page {{ pg.page + 1 }} of {{ pg.totalPages }} }
+        </span>
+        <div class="flex items-center gap-1">
+          <button type="button" aria-label="Previous page" [disabled]="pg.page === 0 || loading()"
+                  (click)="goToPage(pg.page - 1)"
+                  class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
+            <i class="hgi-stroke hgi-arrow-left-01" aria-hidden="true"></i>
+          </button>
+          <button type="button" aria-label="Next page" [disabled]="pg.page + 1 >= pg.totalPages || loading()"
+                  (click)="goToPage(pg.page + 1)"
+                  class="ui-icon-btn ui-icon-btn--outline disabled:opacity-40">
+            <i class="hgi-stroke hgi-arrow-right-01" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+  }
+
+  @if (tab() === 'modifiers') {
+  <!-- Modifiers card -->
+  <div id="panelModifiers" role="tabpanel" aria-labelledby="tabModifiers" class="bg-white rounded-2xl overflow-hidden">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
+      <div class="relative w-full max-w-xs">
+        <i class="hgi-stroke hgi-search-01 absolute inset-y-0 left-4 flex items-center leading-none text-gray-400" aria-hidden="true"></i>
+        <input type="search" placeholder="Search modifiers" aria-label="Search modifiers"
+               [value]="modSearch()" (input)="modSearch.set($any($event.target).value)"
+               class="ui-input ui-input--white ui-input--icon" />
+      </div>
+      <p class="text-sm text-gray-500">Options staff can add to an order, like <span class="font-medium text-gray-700">Extra spicy</span>.</p>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[720px] text-sm">
+        <thead>
+        <tr class="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+          <th class="text-left font-medium px-5 py-3">Modifier</th>
+          <th class="text-left font-medium px-5 py-3">Price</th>
+          <th class="text-left font-medium px-5 py-3">Uses ingredient</th>
+          <th class="text-left font-medium px-5 py-3">Used on</th>
+          <th class="text-left font-medium px-5 py-3">Available</th>
+          <th class="text-right font-medium px-5 py-3">Actions</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          @for (m of modRows(); track m.id) {
+            <tr class="hover:bg-gray-50">
+              <td class="px-5 py-4 font-semibold text-gray-900">{{ m.name }}</td>
+              <td class="px-5 py-4">
+                @if (m.priceDelta > 0) { <span class="font-medium text-gray-900">+{{ m.priceDelta | baht }}</span> }
+                @else { <span class="text-gray-400">Free</span> }
+              </td>
+              <td class="px-5 py-4">
+                @if (m.ingredientId !== null) {
+                  <p class="text-gray-700">{{ m.ingredientName }}</p>
+                  <p class="text-xs text-gray-400">{{ m.ingredientQty }} {{ unit(m.ingredientId) }} per order</p>
+                } @else { <span class="text-gray-400">No stock used</span> }
+              </td>
+              <td class="px-5 py-4 text-gray-600">
+                @let used = modUsage().get(m.id) ?? 0;
+                {{ used }} item{{ used === 1 ? '' : 's' }}
+              </td>
+              <td class="px-5 py-4">
+                <label class="switch">
+                  <input type="checkbox" [checked]="m.isAvailable" (change)="toggleModifier(m)"
+                         [attr.aria-label]="m.name + ' available'" />
+                  <span class="slider"></span>
+                </label>
+              </td>
+              <td class="px-5 py-4">
+                <div class="flex items-center justify-end gap-1">
+                  <button type="button" (click)="openModEdit(m)" [attr.aria-label]="'Edit ' + m.name"
+                          class="ui-icon-btn ui-icon-btn--brand">
+                    <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" (click)="removeModifier(m)" [attr.aria-label]="'Delete ' + m.name"
+                          class="ui-icon-btn ui-icon-btn--danger">
+                    <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-5 py-12 text-center text-gray-400">
+                <i class="hgi-stroke hgi-sliders-horizontal text-2xl block mb-2" aria-hidden="true"></i>
+                @if (modSearch()) { No modifiers match your search. } @else { No modifiers yet. Add your first one. }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="px-5 py-3 text-sm text-gray-500">Showing {{ modRows().length }} of {{ modifierList().length }} modifiers</div>
+  </div>
+  }
+</div>
+
+<!-- ===================== CREATE / EDIT ITEM ===================== -->
+<app-modal [(open)]="formOpen" size="lg"
+           [title]="editing() ? 'Edit Menu Item' : 'Add Menu Item'"
+           [icon]="editing() ? 'hgi-pencil-edit-02' : 'hgi-add-01'">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @let f = form.controls;
+    <div class="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+      <!-- Photo -->
+      <div class="sm:col-span-2">
+        <span class="block text-sm font-medium text-gray-700 mb-2">Item Photo</span>
+        <div class="flex items-center gap-4 p-3 rounded-xl border border-dashed border-gray-300 hover:border-[#00c066] transition-colors">
+          <label class="flex items-center gap-4 flex-1 cursor-pointer">
+            @if (imagePreview(); as src) {
+              <img [src]="src" alt="Item photo preview" class="w-16 h-16 rounded-xl object-cover shrink-0" />
+            } @else {
+              <span class="w-16 h-16 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 shrink-0">
+                <i class="hgi-stroke hgi-image-add-02 text-2xl" aria-hidden="true"></i>
+              </span>
+            }
+            <div>
+              <p class="text-sm font-medium text-gray-700">{{ imagePreview() ? 'Change photo' : 'Upload item photo' }}</p>
+              <p class="text-xs text-gray-400">PNG, JPG or WebP, up to 2&nbsp;MB</p>
+            </div>
+            <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" (change)="onImage($event)" />
+          </label>
+          @if (imagePreview()) {
+            <button type="button" (click)="removeImage()" aria-label="Remove photo"
+                    class="ui-icon-btn ui-icon-btn--danger">
+              <i class="hgi-stroke hgi-delete-02" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Name -->
+      <div class="sm:col-span-2">
+        <label for="pName" class="block text-sm font-medium text-gray-700 mb-2">Item Name</label>
+        <input id="pName" type="text" formControlName="name" placeholder="e.g. Chicken Rice Set" maxlength="80"
+               [attr.aria-invalid]="invalid(f.name)"
+               class="ui-input" />
+        @if (invalid(f.name)) { <p class="text-xs text-red-600 mt-1.5">Enter a name of at least 2 characters.</p> }
+      </div>
+
+      <!-- Code -->
+      <div>
+        <label for="pSku" class="block text-sm font-medium text-gray-700 mb-2">Item Code</label>
+        <input id="pSku" type="text" formControlName="sku" placeholder="SKU-0000"
+               [attr.aria-invalid]="invalid(f.sku)"
+               class="ui-input uppercase" />
+        @if (invalid(f.sku)) {
+          <p class="text-xs text-red-600 mt-1.5">
+            @if (f.sku.hasError('duplicate')) { Another item already uses this code. } @else { 3–20 letters, numbers or dashes. }
+          </p>
+        }
+      </div>
+
+      <!-- Barcode -->
+      <div>
+        <label for="pBarcode" class="block text-sm font-medium text-gray-700 mb-2">Barcode <span class="text-gray-400 font-normal">(optional)</span></label>
+        <input id="pBarcode" type="text" inputmode="numeric" formControlName="barcode" placeholder="885…"
+               [attr.aria-invalid]="invalid(f.barcode)"
+               class="ui-input" />
+        @if (invalid(f.barcode)) {
+          <p class="text-xs text-red-600 mt-1.5">
+            @if (f.barcode.hasError('duplicate')) { Another item already uses this barcode. } @else { 8–14 digits. }
+          </p>
+        }
+      </div>
+
+      <!-- Category -->
+      <div>
+        <label for="pCategory" class="block text-sm font-medium text-gray-700 mb-2">Category</label>
+        <select id="pCategory" formControlName="categoryId"
+                class="ui-input" [attr.aria-invalid]="invalid(f.categoryId)">
+          <option [ngValue]="null" disabled>Select a category</option>
+          @for (c of categories(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+        </select>
+        @if (invalid(f.categoryId)) { <p class="text-xs text-red-600 mt-1.5">Choose a category.</p> }
+      </div>
+
+      <!-- Price -->
+      <div>
+        <label for="pPrice" class="block text-sm font-medium text-gray-700 mb-2">Price (฿)</label>
+        <input id="pPrice" type="number" min="0.01" step="0.01" formControlName="price" placeholder="0.00"
+               [attr.aria-invalid]="invalid(f.price)"
+               class="ui-input" />
+        @if (invalid(f.price)) { <p class="text-xs text-red-600 mt-1.5">Enter a price greater than 0.</p> }
+      </div>
+
+      <!-- Send to (station) -->
+      <div>
+        <label for="pStation" class="block text-sm font-medium text-gray-700 mb-2">Send to</label>
+        <select id="pStation" formControlName="stationId"
+                class="ui-input" [attr.aria-invalid]="invalid(f.stationId)">
+          <option [ngValue]="null" disabled>Select a station</option>
+          @for (st of stations(); track st.id) { <option [ngValue]="st.id">{{ st.name }}</option> }
+        </select>
+        @if (invalid(f.stationId)) { <p class="text-xs text-red-600 mt-1.5">Choose where its ticket goes.</p> }
+        @else { <p class="text-xs text-gray-400 mt-1.5">Where its ticket goes when the order is sent.</p> }
+      </div>
+
+      <!-- Track stock -->
+      <div class="sm:col-span-2 flex items-center justify-between rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+        <div>
+          <p class="text-sm font-medium text-gray-800">Track stock</p>
+          <p class="text-xs text-gray-400">For bought-in items like bottled drinks or cake slices. Made-to-order items use a recipe.</p>
+        </div>
+        <label class="switch shrink-0 ml-4"><input type="checkbox" formControlName="trackStock" aria-label="Track stock" /><span class="slider"></span></label>
+      </div>
+
+      @if (trackStock()) {
+        <!-- Stock (bought-in items) -->
+        <div class="sm:col-span-2">
+          @if (editing()?.trackStock) {
+            <span class="block text-sm font-medium text-gray-700 mb-2">Stock</span>
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-4 h-10">
+              <span class="text-sm text-gray-900 font-medium">{{ editing()!.stockQty }} pcs</span>
+              <a routerLink="/inventory" class="text-sm font-medium text-[#00994f] hover:underline">Stock In</a>
+            </div>
+            <p class="text-xs text-gray-400 mt-1.5">Change stock from Inventory, so every change is recorded.</p>
+          } @else {
+            <label for="pStock" class="block text-sm font-medium text-gray-700 mb-2">Opening stock (pcs)</label>
+            <input id="pStock" type="number" min="0" step="1" formControlName="stock" placeholder="0"
+                   [attr.aria-invalid]="invalid(f.stock)"
+                   class="ui-input sm:w-1/2" />
+            @if (invalid(f.stock)) { <p class="text-xs text-red-600 mt-1.5">Use a whole number, 0 or more.</p> }
+          }
+        </div>
+        <!-- Cost (bought-in items; made items get theirs from the recipe) -->
+        <div class="sm:col-span-2">
+          <label for="pCost" class="block text-sm font-medium text-gray-700 mb-2">Cost per piece (฿)</label>
+          <input id="pCost" type="number" min="0" step="0.01" formControlName="costPrice" placeholder="0.00"
+                 [attr.aria-invalid]="invalid(f.costPrice)" class="ui-input sm:w-1/2" />
+          @if (invalid(f.costPrice)) {
+            <p class="text-xs text-red-600 mt-1.5">Enter 0 or more, or leave it empty.</p>
+          } @else {
+            <p class="text-xs text-gray-400 mt-1.5">What you pay the supplier for one. Stock In with a price keeps it up to date.</p>
+          }
+        </div>
+      } @else {
+        <!-- Recipe (made-to-order items) -->
+        <div class="sm:col-span-2" formArrayName="recipe">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-medium text-gray-700">Recipe</span>
+            <span class="text-xs text-gray-400">Used per item sold</span>
+          </div>
+          <div class="space-y-2">
+            @for (row of recipeRows.controls; track row; let i = $index) {
+              <div class="flex items-start gap-2" [formGroupName]="i">
+                <div class="flex-1 min-w-0">
+                  <select formControlName="ingredientId" [attr.aria-label]="'Ingredient ' + (i + 1)"
+                          class="ui-input ui-input--white px-3" [attr.aria-invalid]="invalid(row.controls.ingredientId)">
+                    <option [ngValue]="null">Choose ingredient</option>
+                    @for (ing of ingredientChoices(i); track ing.id) { <option [ngValue]="ing.id">{{ ing.name }}</option> }
+                  </select>
+                </div>
+                <div class="relative w-28 shrink-0">
+                  <input type="number" min="0" step="any" formControlName="qty" placeholder="0" [attr.aria-label]="'Amount ' + (i + 1)"
+                         class="ui-input ui-input--white pl-3 pr-10" [attr.aria-invalid]="invalid(row.controls.qty)" />
+                  <span class="absolute inset-y-0 right-3 flex items-center text-xs text-gray-400">{{ unit(row.controls.ingredientId.value) }}</span>
+                </div>
+                <button type="button" (click)="removeRecipeRow(i)" [attr.aria-label]="'Remove inventory ' + (i + 1)"
+                        class="ui-icon-btn ui-icon-btn--danger ui-icon-btn--lg">
+                  <i class="hgi-stroke hgi-delete-02" aria-hidden="true"></i>
+                </button>
+              </div>
+            } @empty {
+              <p class="text-sm text-gray-400">No ingredients yet. Stock won't be deducted for this item.</p>
+            }
+          </div>
+          <button type="button" (click)="addRecipeRow()"
+                  class="mt-2 ui-btn ui-btn--dashed ui-btn--sm">
+            <i class="hgi-stroke hgi-add-01 text-xs" aria-hidden="true"></i> Add ingredient
+          </button>
+        </div>
+      }
+
+      <!-- Cost and margin -->
+      @let c = cost();
+      <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 text-sm"
+           aria-live="polite" data-cost-summary>
+        <span class="text-gray-500">Cost each <span class="font-semibold text-gray-900">{{ c.cost == null ? '—' : (c.cost | baht: 2) }}</span></span>
+        @if (c.cost == null) {
+          <span class="text-gray-500">{{ trackStock() ? 'Enter the cost to see the profit' : 'Add recipe amounts to see the cost' }}</span>
+        } @else if (c.profit == null) {
+          <span class="text-gray-500">Enter a price to see the profit</span>
+        } @else if (c.profit < 0) {
+          <span class="font-medium text-red-600">Loses {{ -c.profit | baht: 2 }} on each one</span>
+        } @else {
+          <span class="font-medium text-[#00994f]">Profit {{ c.profit | baht: 2 }} · {{ c.margin }}% margin</span>
+        }
+        @if (c.missing) {
+          <span class="w-full text-xs text-amber-700">
+            {{ c.missing }} {{ c.missing === 1 ? 'ingredient has' : 'ingredients have' }} no cost yet. Set it in Inventory.
+          </span>
+        }
+      </div>
+
+      <!-- Available -->
+      <div class="sm:col-span-2 flex items-center justify-between rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+        <div>
+          <p class="text-sm font-medium text-gray-800">Available</p>
+          <p class="text-xs text-gray-400">Show this item on the POS menu</p>
+        </div>
+        <label class="switch"><input type="checkbox" formControlName="available" aria-label="Available" /><span class="slider"></span></label>
+      </div>
+
+      <!-- Modifiers offered -->
+      <div class="sm:col-span-2">
+        <span class="block text-sm font-medium text-gray-700 mb-2">Modifiers</span>
+        <div class="flex flex-wrap items-center gap-2">
+          @for (id of selectedMods(); track id) {
+            @if (modifierById().get(id); as m) {
+              <span class="inline-flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#00c066]/10 text-[#00994f] text-sm font-medium">
+                {{ m.name }}
+                @if (m.priceDelta > 0) { <span class="text-[#00994f]/70 text-xs">+{{ m.priceDelta | baht }}</span> }
+                <button type="button" (click)="removeSelectedMod(id)" [attr.aria-label]="'Remove ' + m.name" class="text-[#00994f]/60 hover:text-[#00994f]">
+                  <i class="hgi-stroke hgi-cancel-01 text-xs" aria-hidden="true"></i>
+                </button>
+              </span>
+            }
+          }
+          @if (modChoices().length) {
+            <select aria-label="Add modifier" (change)="addSelectedMod($any($event.target).value); $any($event.target).value = ''"
+                    class="h-8 px-3 rounded-lg border border-dashed border-gray-300 bg-white text-gray-500 text-sm hover:border-[#00c066] focus:outline-none focus:border-[#00c066]">
+              <option value="">+ Add modifier</option>
+              @for (m of modChoices(); track m.id) { <option [value]="m.id">{{ m.name }}</option> }
+            </select>
+          }
+        </div>
+        <p class="text-xs text-gray-400 mt-2">Cashiers pick these on the POS. Manage the list in the Modifiers tab.</p>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="formOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="saving()">
+        @if (saving()) { Saving… } @else { {{ editing() ? 'Save Changes' : 'Create Item' }} }
+      </button>
+    </div>
+  </form>
+</app-modal>
+
+<!-- ===================== CREATE / EDIT MODIFIER ===================== -->
+<app-modal [(open)]="modFormOpen" size="md"
+           [title]="editingMod() ? 'Edit Modifier' : 'Add Modifier'"
+           [icon]="editingMod() ? 'hgi-pencil-edit-02' : 'hgi-add-01'">
+  <form [formGroup]="modForm" (ngSubmit)="saveModifier()" novalidate>
+    @let mf = modForm.controls;
+    <div class="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="sm:col-span-2">
+        <label for="mName" class="block text-sm font-medium text-gray-700 mb-2">Name</label>
+        <input id="mName" type="text" formControlName="name" placeholder="e.g. Extra cheese" maxlength="40"
+               [attr.aria-invalid]="invalid(mf.name)"
+               class="ui-input" />
+        @if (invalid(mf.name)) {
+          <p class="text-xs text-red-600 mt-1.5">
+            @if (mf.name.hasError('duplicate')) { Another modifier already has this name. } @else { Enter the modifier name. }
+          </p>
+        }
+      </div>
+
+      <div class="sm:col-span-2">
+        <label for="mPrice" class="block text-sm font-medium text-gray-700 mb-2">Price change (฿)</label>
+        <input id="mPrice" type="number" min="0" step="0.01" formControlName="priceDelta" placeholder="0"
+               [attr.aria-invalid]="invalid(mf.priceDelta)"
+               class="ui-input sm:w-1/2" />
+        <p class="text-xs mt-1.5" [class]="invalid(mf.priceDelta) ? 'text-red-600' : 'text-gray-400'">Added to the item price. Use 0 for free options like "No onions".</p>
+      </div>
+
+      <div>
+        <label for="mIngredient" class="block text-sm font-medium text-gray-700 mb-2">Uses ingredient <span class="text-gray-400 font-normal">(optional)</span></label>
+        <select id="mIngredient" formControlName="ingredientId" (change)="onModIngredient()"
+                class="ui-input">
+          <option [ngValue]="null">None</option>
+          @for (ing of ingredients(); track ing.id) { <option [ngValue]="ing.id">{{ ing.name }}</option> }
+        </select>
+      </div>
+
+      <div>
+        <label for="mQty" class="block text-sm font-medium text-gray-700 mb-2">Amount used</label>
+        <div class="relative">
+          <input id="mQty" type="number" min="0" step="any" formControlName="ingredientQty" placeholder="0"
+                 [attr.aria-invalid]="invalid(mf.ingredientQty)"
+                 class="ui-input pl-4 pr-12" />
+          <span class="absolute inset-y-0 right-4 flex items-center text-xs text-gray-400">{{ unit(modIngredient()) }}</span>
+        </div>
+        @if (invalid(mf.ingredientQty)) { <p class="text-xs text-red-600 mt-1.5">Enter how much is used.</p> }
+      </div>
+
+      <div class="sm:col-span-2 flex items-center justify-between rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+        <div>
+          <p class="text-sm font-medium text-gray-800">Available</p>
+          <p class="text-xs text-gray-400">Turn off when it runs out</p>
+        </div>
+        <label class="switch"><input type="checkbox" formControlName="available" aria-label="Modifier available" /><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 p-5 border-t border-gray-100">
+      <button type="button" (click)="modFormOpen.set(false)" class="ui-btn ui-btn--secondary">Cancel</button>
+      <button type="submit" class="ui-btn ui-btn--primary" [disabled]="modSaving()">
+        {{ editingMod() ? 'Save Changes' : 'Create Modifier' }}
+      </button>
+    </div>
+  </form>
+</app-modal>
