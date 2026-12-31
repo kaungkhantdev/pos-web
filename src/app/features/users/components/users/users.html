@@ -8,9 +8,11 @@
       <p class="text-[15px] text-gray-500 mt-1">Manage staff accounts, roles and who did what.</p>
     </div>
     @if (tab() === 'staff') {
-      <button type="button" (click)="openCreate()" class="ui-btn ui-btn--primary">
-        <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Staff
-      </button>
+      @if (store.rolesICanGive().length) {
+        <button type="button" (click)="openCreate()" class="ui-btn ui-btn--primary">
+          <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Staff
+        </button>
+      }
     }
     <app-header-tools />
   </div>
@@ -183,73 +185,75 @@
                   </td>
                   <td class="px-5 py-4">
                     <div class="flex items-center justify-end gap-1">
-                      @if (st === 'locked') {
+                      @if (store.canManage(u)) {
+                        @if (st === 'locked') {
+                          <button
+                            type="button"
+                            (click)="unlock(u)"
+                            title="Unlock account"
+                            data-action="unlock"
+                            class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold"
+                          >
+                            <i
+                              class="hgi-stroke hgi-square-unlock-02 text-sm leading-none"
+                              aria-hidden="true"
+                            ></i
+                            >Unlock
+                          </button>
+                        }
+                        @if (st === 'disabled') {
+                          <button
+                            type="button"
+                            (click)="enable(u)"
+                            title="Enable account"
+                            [attr.aria-label]="'Enable ' + u.name"
+                            data-action="enable"
+                            class="ui-icon-btn ui-icon-btn--success"
+                          >
+                            <i class="hgi-stroke hgi-user-check-01 text-base" aria-hidden="true"></i>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            (click)="disable(u)"
+                            [disabled]="me"
+                            [attr.aria-label]="'Disable ' + u.name"
+                            data-action="disable"
+                            [title]="me ? 'You cannot disable your own account' : 'Disable account'"
+                            class="ui-icon-btn ui-icon-btn--warning disabled:opacity-30 disabled:pointer-events-none"
+                          >
+                            <i class="hgi-stroke hgi-user-block-01 text-base" aria-hidden="true"></i>
+                          </button>
+                        }
                         <button
                           type="button"
-                          (click)="unlock(u)"
-                          title="Unlock account"
-                          data-action="unlock"
-                          class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold"
+                          (click)="openReset(u)"
+                          [attr.aria-label]="'Reset password for ' + u.name"
+                          title="Reset password"
+                          class="ui-icon-btn ui-icon-btn--info"
                         >
-                          <i
-                            class="hgi-stroke hgi-square-unlock-02 text-sm leading-none"
-                            aria-hidden="true"
-                          ></i
-                          >Unlock
+                          <i class="hgi-stroke hgi-key-01 text-base" aria-hidden="true"></i>
                         </button>
-                      }
-                      @if (st === 'disabled') {
                         <button
                           type="button"
-                          (click)="enable(u)"
-                          title="Enable account"
-                          [attr.aria-label]="'Enable ' + u.name"
-                          data-action="enable"
-                          class="ui-icon-btn ui-icon-btn--success"
+                          (click)="openEdit(u)"
+                          [attr.aria-label]="'Edit ' + u.name"
+                          title="Edit"
+                          class="ui-icon-btn ui-icon-btn--brand"
                         >
-                          <i class="hgi-stroke hgi-user-check-01 text-base" aria-hidden="true"></i>
+                          <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
                         </button>
-                      } @else {
                         <button
                           type="button"
-                          (click)="disable(u)"
+                          (click)="remove(u)"
                           [disabled]="me"
-                          [attr.aria-label]="'Disable ' + u.name"
-                          data-action="disable"
-                          [title]="me ? 'You cannot disable your own account' : 'Disable account'"
-                          class="ui-icon-btn ui-icon-btn--warning disabled:opacity-30 disabled:pointer-events-none"
+                          [attr.aria-label]="'Delete ' + u.name"
+                          [title]="me ? 'You cannot delete your own account' : 'Delete'"
+                          class="ui-icon-btn ui-icon-btn--danger disabled:opacity-30 disabled:pointer-events-none"
                         >
-                          <i class="hgi-stroke hgi-user-block-01 text-base" aria-hidden="true"></i>
+                          <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
                         </button>
                       }
-                      <button
-                        type="button"
-                        (click)="openReset(u)"
-                        [attr.aria-label]="'Reset password for ' + u.name"
-                        title="Reset password"
-                        class="ui-icon-btn ui-icon-btn--info"
-                      >
-                        <i class="hgi-stroke hgi-key-01 text-base" aria-hidden="true"></i>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="openEdit(u)"
-                        [attr.aria-label]="'Edit ' + u.name"
-                        title="Edit"
-                        class="ui-icon-btn ui-icon-btn--brand"
-                      >
-                        <i class="hgi-stroke hgi-pencil-edit-02 text-base" aria-hidden="true"></i>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="remove(u)"
-                        [disabled]="me"
-                        [attr.aria-label]="'Delete ' + u.name"
-                        [title]="me ? 'You cannot delete your own account' : 'Delete'"
-                        class="ui-icon-btn ui-icon-btn--danger disabled:opacity-30 disabled:pointer-events-none"
-                      >
-                        <i class="hgi-stroke hgi-delete-02 text-base" aria-hidden="true"></i>
-                      </button>
                     </div>
                   </td>
                 </tr>
@@ -394,20 +398,22 @@
       <div>
         <label for="uRole" class="block text-sm font-medium text-gray-700 mb-2">Role</label>
         <select id="uRole" formControlName="roleId" class="ui-input">
-          @for (r of store.roles(); track r.id) {
+          @for (r of store.rolesICanGive(); track r.id) {
             <option [ngValue]="r.id">{{ r.name }}</option>
           }
         </select>
         <p class="text-xs text-gray-400 mt-1.5">
           What they can do comes from the role.
-          <button
-            type="button"
-            (click)="goToRoles()"
-            class="font-medium text-[#00994f] hover:underline"
-            data-edit-roles
-          >
-            Edit roles
-          </button>
+          @if (store.iAmAdmin()) {
+            <button
+              type="button"
+              (click)="goToRoles()"
+              class="font-medium text-[#00994f] hover:underline"
+              data-edit-roles
+            >
+              Edit roles
+            </button>
+          }
         </p>
       </div>
 

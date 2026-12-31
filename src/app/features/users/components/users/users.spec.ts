@@ -57,6 +57,7 @@ describe('Users', () => {
       status: 'active',
       storeId: 1,
     });
+    TestBed.inject(AuthService).permissions.set(new Set(PERMISSIONS.map((p) => p.name)));
     fixture = TestBed.createComponent(Users);
     component = fixture.componentInstance;
     confirm = TestBed.inject(ConfirmService);
@@ -185,7 +186,8 @@ describe('Users', () => {
     expect(shown).toEqual(['nok']);
   });
 
-  it('picks a role in the staff form and links to the Roles tab', async () => {
+  it('picks a role in the staff form and links an Admin to the Roles tab', async () => {
+    TestBed.inject(AuthService).user.update((me) => ({ ...me!, id: 1 }));
     const preecha = TestBed.inject(StaffStore)
       .users()
       .find((u) => u.username === 'preecha')!;
@@ -199,5 +201,30 @@ describe('Users', () => {
     await settle();
     expect(component.tab()).toBe('roles');
     expect(component.formOpen()).toBe(false);
+  });
+
+  it('hides accounts and roles with more access than your own', async () => {
+    const actions = (username: string) =>
+      el().querySelectorAll(`tr[data-user="${username}"] button`).length;
+    const options = () =>
+      [...el().querySelectorAll('#uRole option')].map((o) => o.textContent?.trim());
+
+    // a Manager has every permission but isn't Admin
+    expect(actions('admin')).toBe(0);
+    expect(actions('nok')).toBeGreaterThan(0);
+
+    TestBed.inject(AuthService).permissions.set(new Set(['staff', 'pos', 'discount']));
+    component.openCreate();
+    await settle();
+    expect(actions('nok')).toBeGreaterThan(0); // Cashier
+    expect(actions('preecha')).toBe(0); // Shift Lead can void
+    expect(options()).toEqual(['Cashier', 'Waiter']);
+    expect(q('[data-edit-roles]')).toBeNull();
+
+    // nothing to give out: nobody can be added
+    TestBed.inject(AuthService).permissions.set(new Set(['staff']));
+    component.formOpen.set(false);
+    await settle();
+    expect(el().textContent).not.toContain('Add Staff');
   });
 });

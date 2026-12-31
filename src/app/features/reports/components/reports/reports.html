@@ -467,12 +467,16 @@
                     @for (o of profitOrders(); track o.orderNo) {
                       <tr class="hover:bg-gray-50">
                         <td class="px-5 py-3 whitespace-nowrap">
-                          <a
-                            routerLink="/orders"
-                            [queryParams]="{ view: o.orderNo }"
-                            class="font-medium text-gray-900 hover:text-[#00994f] hover:underline"
-                            >{{ o.orderNo }}</a
-                          >
+                          @if (auth.canOpen('/orders')) {
+                            <a
+                              routerLink="/orders"
+                              [queryParams]="{ view: o.orderNo }"
+                              class="font-medium text-gray-900 hover:text-[#00994f] hover:underline"
+                              >{{ o.orderNo }}</a
+                            >
+                          } @else {
+                            <span class="font-medium text-gray-900">{{ o.orderNo }}</span>
+                          }
                           @if (o.tag) {
                             <span
                               class="ml-1 text-[11px] font-medium px-2 py-0.5 rounded-full {{

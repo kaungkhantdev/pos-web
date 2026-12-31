@@ -62,7 +62,7 @@ function changeBadge(change: number | null): Pick<Stat, 'badge' | 'badgeClass' |
   host: { class: 'block' },
 })
 export class Dashboard {
-  private auth = inject(AuthService);
+  protected auth = inject(AuthService);
   private dashboardService = inject(DashboardService);
 
   userName = computed(() => this.auth.user()?.name.split(/\s+/)[0] ?? '');
@@ -88,7 +88,7 @@ export class Dashboard {
         icon: 'hgi-fire',
         badge: 'In kitchen',
         badgeClass: 'text-amber-600',
-        link: '/kitchen',
+        link: this.auth.canOpen('/kitchen') ? '/kitchen' : undefined,
       },
       {
         label: 'Revenue (Month)',

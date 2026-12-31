@@ -53,7 +53,9 @@
     <div class="bg-white rounded-2xl overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4">
         <h2 class="font-semibold text-gray-900">Low Stock</h2>
-        <a routerLink="/inventory" class="text-sm ui-link">Manage</a>
+        @if (auth.canOpen('/inventory')) {
+          <a routerLink="/inventory" class="text-sm ui-link">Manage</a>
+        }
       </div>
       <div class="divide-y divide-gray-100">
         @for (p of lowStock(); track p.sku) {
@@ -85,7 +87,9 @@
     <div class="xl:col-span-2 bg-white rounded-2xl overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4">
         <h2 class="font-semibold text-gray-900">Recent Orders</h2>
-        <a routerLink="/orders" class="text-sm ui-link">View all</a>
+        @if (auth.canOpen('/orders')) {
+          <a routerLink="/orders" class="text-sm ui-link">View all</a>
+        }
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm">

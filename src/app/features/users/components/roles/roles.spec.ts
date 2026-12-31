@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { apiErrorInterceptor } from '../../../../core/api/api-error.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { StoreService } from '../../../../core/store/store.service';
 import { StaffStore } from '../../data/staff.store';
 import { Roles } from './roles';
@@ -21,6 +22,18 @@ describe('Roles', () => {
   const groupAll = (group: string) =>
     el().querySelector<HTMLInputElement>(`fieldset[data-group="${group}"] [data-group-all]`)!;
   const role = (name: string) => store.roles().find((r) => r.name === name)!;
+
+  const signInAs = (id: number) => {
+    const { name, username, email } = USERS.find((u) => u.id === id)!;
+    TestBed.inject(AuthService).user.set({
+      id,
+      name,
+      username,
+      email,
+      status: 'active',
+      storeId: 1,
+    });
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -48,6 +61,8 @@ describe('Roles', () => {
     store.permissions.set(
       PERMISSIONS.map((p) => ({ id: p.name, group: p.resource, label: p.description })),
     );
+
+    signInAs(1);
 
     fixture = TestBed.createComponent(Roles);
     component = fixture.componentInstance;
@@ -161,5 +176,19 @@ describe('Roles', () => {
     await component.remove(role('Waiter')); // Mali S. is a waiter
     expect(ask).not.toHaveBeenCalled();
     expect(store.roles().length).toBe(6);
+  });
+
+  it('lets only an Admin change roles', async () => {
+    const buttons = () =>
+      el().querySelectorAll('[aria-label^="Edit "], [aria-label^="Delete "]').length;
+    expect(buttons()).toBe(12);
+    expect(el().textContent).toContain('Add role');
+
+    signInAs(2); // Manager
+    await fixture.whenStable();
+    expect(buttons()).toBe(0);
+    expect(el().textContent).not.toContain('Add role');
+    expect(el().textContent).toContain('Only an Admin can change them.');
+    expect(el().querySelectorAll('tr[data-role-row]').length).toBe(6);
   });
 });

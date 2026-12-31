@@ -9,9 +9,11 @@
         Track dine-in, takeaway and delivery orders in real time.
       </p>
     </div>
-    <a routerLink="/pos" class="ui-btn ui-btn--primary">
-      <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> New Order
-    </a>
+    @if (auth.canOpen('/pos')) {
+      <a routerLink="/pos" class="ui-btn ui-btn--primary">
+        <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> New Order
+      </a>
+    }
     <app-header-tools />
   </div>
 

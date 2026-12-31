@@ -1,4 +1,5 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -129,6 +130,7 @@ export function stockInCost(
 })
 export class Inventory implements OnInit {
   private fb = inject(FormBuilder).nonNullable;
+  protected auth = inject(AuthService);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private inventory = inject(InventoryService);

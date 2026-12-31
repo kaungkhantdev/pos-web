@@ -9,6 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -123,6 +124,7 @@ export function toMenuItem(p: Product): MenuItem {
   },
 })
 export class Pos {
+  protected auth = inject(AuthService);
   private toast = inject(ToastService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);

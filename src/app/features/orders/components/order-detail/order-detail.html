@@ -314,7 +314,7 @@
 
       <!-- Actions -->
       <footer class="flex gap-3 p-4 sm:p-5 border-t border-gray-100">
-        @if (o.status === 'voided') {
+        @if (o.status === 'voided' || (!m.paid && !canVoid() && !canPay())) {
           <button
             type="button"
             (click)="close()"
@@ -323,39 +323,45 @@
             Close
           </button>
         } @else if (!m.paid) {
-          <button
-            type="button"
-            (click)="voidOrder(o)"
-            [disabled]="busy()"
-            data-od-void
-            class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg"
-          >
-            <i class="hgi-stroke hgi-cancel-circle text-base leading-none" aria-hidden="true"></i
-            >Void order
-          </button>
-          <button
-            type="button"
-            (click)="pay.emit(o)"
-            class="flex-1 ui-btn ui-btn--primary ui-btn--lg"
-          >
-            <i class="hgi-stroke hgi-credit-card text-base leading-none" aria-hidden="true"></i>Take
-            payment
-          </button>
+          @if (canVoid()) {
+            <button
+              type="button"
+              (click)="voidOrder(o)"
+              [disabled]="busy()"
+              data-od-void
+              class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg"
+            >
+              <i class="hgi-stroke hgi-cancel-circle text-base leading-none" aria-hidden="true"></i
+              >Void order
+            </button>
+          }
+          @if (canPay()) {
+            <button
+              type="button"
+              (click)="pay.emit(o)"
+              class="flex-1 ui-btn ui-btn--primary ui-btn--lg"
+            >
+              <i class="hgi-stroke hgi-credit-card text-base leading-none" aria-hidden="true"></i
+              >Take payment
+            </button>
+          }
         } @else {
-          <button
-            #refundBtn
-            type="button"
-            (click)="openRefund(o)"
-            [disabled]="m.refundable <= 0"
-            data-od-refund
-            class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg disabled:opacity-40 disabled:pointer-events-none"
-          >
-            <i
-              class="hgi-stroke hgi-arrow-turn-backward text-base leading-none"
-              aria-hidden="true"
-            ></i>
-            {{ m.refundable > 0 ? 'Refund' : 'Fully refunded' }}
-          </button>
+          @if (canVoid()) {
+            <button
+              #refundBtn
+              type="button"
+              (click)="openRefund(o)"
+              [disabled]="m.refundable <= 0"
+              data-od-refund
+              class="flex-1 ui-btn ui-btn--danger-outline ui-btn--lg disabled:opacity-40 disabled:pointer-events-none"
+            >
+              <i
+                class="hgi-stroke hgi-arrow-turn-backward text-base leading-none"
+                aria-hidden="true"
+              ></i>
+              {{ m.refundable > 0 ? 'Refund' : 'Fully refunded' }}
+            </button>
+          }
           <button type="button" (click)="close()" class="flex-1 ui-btn ui-btn--primary ui-btn--lg">
             Done
           </button>

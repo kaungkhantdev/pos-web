@@ -18,6 +18,7 @@ import {
 } from 'rxjs';
 import { LoginRequest, Me, TokenPair } from './auth.models';
 import { StoreService } from '../store/store.service';
+import { NO_ACCESS_URL, PermissionName, SCREENS } from './screens';
 
 /** 401/403 from refresh = the session is dead (bad token or account disabled). */
 const sessionIsDead = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 403);
@@ -38,6 +39,26 @@ export class AuthService {
   readonly user = signal<Me | null>(null);
   readonly isLoggedIn = computed(() => this.user() != null);
 
+  /** what the user may do at their store; pos-api checks it again on every request */
+  readonly permissions = signal<ReadonlySet<string>>(new Set());
+  /** any one of the permissions is enough; use it to hide what pos-api would refuse */
+  can(...anyOf: PermissionName[]): boolean {
+    return anyOf.some((p) => this.permissions().has(p));
+  }
+
+  /** the first screen the user can open */
+  readonly home = computed(() => {
+    const first = SCREENS.find((s) => this.can(...s.anyOf));
+    return first ? `/${first.path}` : NO_ACCESS_URL;
+  });
+
+  /** false for URLs that aren't a screen, like / or /no-access */
+  canOpen(url: string): boolean {
+    const path = url.split(/[?#]/)[0].split('/')[1];
+    const screen = SCREENS.find((s) => s.path === path);
+    return !!screen && this.can(...screen.anyOf);
+  }
+
   accessToken(): string | null {
     return this.token();
   }
@@ -45,7 +66,6 @@ export class AuthService {
   login(req: LoginRequest, remember: boolean): Observable<Me> {
     return this.http.post<ApiResponse<TokenPair>>(`${this.api}/auth/login`, req).pipe(
       tap(({ data }) => this.setTokens(data, remember)),
-      tap(({ data }) => console.log(data)),
       switchMap(() => this.loadMe()),
       catchError((e) => {
         this.clear();
@@ -54,11 +74,26 @@ export class AuthService {
     );
   }
 
+  /** the user and their permissions; signed in only once both are here, so the guards never see half of it */
   loadMe(): Observable<Me> {
     return this.http.get<ApiResponse<Me>>(`${this.api}/users/me`).pipe(
-      map(({ data }) => data),
-      tap((me) => this.user.set(me)),
+      switchMap(({ data: me }) =>
+        this.loadPermissions(me.storeId).pipe(
+          map((permissions) => {
+            this.permissions.set(new Set(permissions));
+            this.user.set(me);
+            return me;
+          }),
+        ),
+      ),
     );
+  }
+
+  private loadPermissions(storeId: number | null): Observable<string[]> {
+    if (storeId == null) return of([]);
+    return this.http
+      .get<ApiResponse<string[]>>(`${this.api}/users/me/permissions`, { params: { storeId } })
+      .pipe(map(({ data }) => data));
   }
 
   /**
@@ -129,6 +164,7 @@ export class AuthService {
   private clear(): void {
     this.token.set(null);
     this.user.set(null);
+    this.permissions.set(new Set());
     this.store.clear();
     this.storage.clear();
   }

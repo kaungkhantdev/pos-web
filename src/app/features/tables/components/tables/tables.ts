@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, finalize, map, Observable, of } from 'rxjs';
 import { Router } from '@angular/router';
@@ -28,6 +29,10 @@ const baht = (n: number) => '฿' + n.toLocaleString('en-US');
 export class Tables {
   private fb = inject(FormBuilder).nonNullable;
   private router = inject(Router);
+  protected auth = inject(AuthService);
+  /** seat, move, merge, reserve; the floor plan itself needs settings */
+  canServe = computed(() => this.auth.can('pos'));
+  canEditFloor = computed(() => this.auth.can('settings'));
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private tableService = inject(TableService);

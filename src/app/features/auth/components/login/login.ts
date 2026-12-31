@@ -66,10 +66,11 @@ export class Login {
       });
   }
 
+  /** back to where they were, or their first screen if this account can't open that one */
   private returnUrl(): string {
     const url = this.route.snapshot.queryParamMap.get('returnUrl');
-    return url?.startsWith('/') && !url.startsWith('//') && !url.startsWith('/auth')
+    return url?.startsWith('/') && !url.startsWith('//') && this.auth.canOpen(url)
       ? url
-      : '/dashboard';
+      : this.auth.home();
   }
 }

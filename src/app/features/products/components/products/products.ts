@@ -7,6 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, finalize, map, Observable, of, switchMap, tap } from 'rxjs';
@@ -139,6 +140,7 @@ export class Products {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder).nonNullable;
+  protected auth = inject(AuthService);
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private productService = inject(ProductService);
