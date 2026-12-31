@@ -66,7 +66,8 @@ export class Users implements OnInit {
   /** a new person starts with the first role that isn't Admin */
   private defaultRoleId() {
     const admin = this.store.adminRoleId();
-    return this.store.roles().find((r) => r.id !== admin)?.id ?? admin ?? 0;
+    const roles = this.store.rolesICanGive();
+    return (roles.find((r) => r.id !== admin) ?? roles[0])?.id ?? 0;
   }
 
   /** the signed-in user, who can't disable or remove their own account */

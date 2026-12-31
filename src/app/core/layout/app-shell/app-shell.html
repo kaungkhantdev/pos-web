@@ -4,19 +4,19 @@
           aria-controls="sidebar" [attr.aria-expanded]="menuOpen()" (click)="setMenu(!menuOpen())">
     <i class="hgi-stroke hgi-menu-01 text-xl leading-none"></i>
   </button>
-  <a routerLink="/dashboard" class="mb-brand" aria-label="Astronity home">
+  <a [routerLink]="auth.home()" class="mb-brand" aria-label="Astronity home">
     <app-logo [width]="26" />
     <span>Astronity</span>
   </a>
-  <span class="rail-avatar" title="Somchai K. · Manager" aria-label="Signed in as Somchai K." role="img">SK</span>
+  <span class="rail-avatar" [title]="auth.user()?.name" [attr.aria-label]="'Signed in as ' + auth.user()?.name" role="img">{{ auth.user()?.name | initials }}</span>
 </header>
 
 <div class="app-body">
   <aside #rail id="sidebar" class="app-rail" [class.open]="menuOpen()" [class.expanded]="expanded()"
          aria-label="Main">
-    <div class="rail-user" title="Somchai K. · Manager">
-      <span class="rail-avatar" aria-hidden="true">SK</span>
-      <span class="rail-user-name">Somchai K.<small>Manager</small></span>
+    <div class="rail-user" [title]="auth.user()?.name">
+      <span class="rail-avatar" aria-hidden="true">{{ auth.user()?.name | initials }}</span>
+      <span class="rail-user-name">{{ auth.user()?.name }}<small>&#64;{{ auth.user()?.username }}</small></span>
     </div>
 
     <!-- Desktop only: show / hide the names -->
@@ -28,13 +28,13 @@
     </button>
 
     <nav class="rail-group">
-      @for (item of nav; track item.link) {
+      @for (item of nav(); track item.link) {
         <ng-container [ngTemplateOutlet]="navLink" [ngTemplateOutletContext]="{ $implicit: item }" />
       }
     </nav>
 
     <div class="rail-group rail-bottom">
-      @for (item of bottomNav; track item.link) {
+      @for (item of bottomNav(); track item.link) {
         <ng-container [ngTemplateOutlet]="navLink" [ngTemplateOutletContext]="{ $implicit: item }" />
       }
       <button type="button" class="sb-item" data-tip="Logout" (click)="logout()">
@@ -43,7 +43,7 @@
       </button>
     </div>
 
-    <a routerLink="/dashboard" class="rail-logo" aria-label="Astronity home">
+    <a [routerLink]="auth.home()" class="rail-logo" aria-label="Astronity home">
       <app-logo [width]="26" />
     </a>
   </aside>

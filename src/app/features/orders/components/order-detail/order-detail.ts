@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -56,6 +57,11 @@ export class OrderDetail {
   private toast = inject(ToastService);
   private confirm = inject(ConfirmService);
   private orderService = inject(OrderService);
+
+  protected auth = inject(AuthService);
+  /** voids and refunds share one permission */
+  canVoid = computed(() => this.auth.can('void'));
+  canPay = computed(() => this.auth.can('pos'));
 
   /** a void or refund is waiting for the API */
   busy = signal(false);

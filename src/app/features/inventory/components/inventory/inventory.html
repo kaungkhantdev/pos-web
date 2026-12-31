@@ -91,7 +91,7 @@
               >
                 <i class="hgi-stroke hgi-add-01" aria-hidden="true"></i> Add Ingredient
               </button>
-            } @else {
+            } @else if (auth.canOpen('/products')) {
               <a routerLink="/products" class="ui-btn ui-btn--secondary ui-btn--sm">
                 <i class="hgi-stroke hgi-arrow-right-02" aria-hidden="true"></i> Go to Products
               </a>
@@ -333,13 +333,13 @@
                     {{ m.balance | number }} {{ it?.unit }}
                   </td>
                   <td class="px-5 py-4 whitespace-nowrap">
-                    @if (m.orderNo) {
+                    @if (m.orderNo && auth.canOpen('/orders')) {
                       <a routerLink="/orders" class="inline-flex items-center gap-1 ui-link">
                         <i class="hgi-stroke hgi-invoice-01 text-sm" aria-hidden="true"></i
                         >{{ m.orderNo }}
                       </a>
                     } @else {
-                      <span class="text-gray-600">{{ m.note ?? '—' }}</span>
+                      <span class="text-gray-600">{{ m.orderNo ?? m.note ?? '—' }}</span>
                     }
                   </td>
                   <td class="px-5 py-4 text-gray-600 whitespace-nowrap">{{ m.by }}</td>

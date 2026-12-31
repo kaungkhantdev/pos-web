@@ -406,14 +406,18 @@
       </div>
       <div class="flex justify-between items-center">
         <span class="text-gray-500">Discount</span>
-        <button
-          type="button"
-          class="ui-link money inline-flex items-center h-9 px-2 -my-2 -mr-2 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:pointer-events-none"
-          [disabled]="!hasItems()"
-          (click)="openDiscount()"
-        >
-          {{ discount() ? '−' + (discount() | baht) : 'Add' }}
-        </button>
+        @if (auth.can('discount')) {
+          <button
+            type="button"
+            class="ui-link money inline-flex items-center h-9 px-2 -my-2 -mr-2 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:pointer-events-none"
+            [disabled]="!hasItems()"
+            (click)="openDiscount()"
+          >
+            {{ discount() ? '−' + (discount() | baht) : 'Add' }}
+          </button>
+        } @else {
+          <span class="money text-gray-900">{{ discount() ? '−' + (discount() | baht) : '—' }}</span>
+        }
       </div>
       <div class="flex justify-between">
         <span class="text-gray-500"

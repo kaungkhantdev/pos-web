@@ -6,6 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Orders } from './orders';
 import { OrderDetail } from '../order-detail/order-detail';
 import { apiErrorInterceptor } from '../../../../core/api/api-error.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { StoreService } from '../../../../core/store/store.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { ToastService } from '../../../../core/notify/toast.service';
@@ -245,6 +246,8 @@ describe('Orders', () => {
     TestBed.inject(StoreService).load(1).subscribe();
     http.expectOne(`${API}/store/1`).flush({ data: { id: 1, name: 'Main Store' } });
 
+    TestBed.inject(AuthService).permissions.set(new Set(['pos', 'void']));
+
     fixture = TestBed.createComponent(Orders);
     component = fixture.componentInstance;
     reloadLists([PAID, OPEN]);
@@ -357,18 +360,16 @@ describe('Orders', () => {
       .querySelector<HTMLButtonElement>('form[aria-labelledby="rfTitle"] button[type="submit"]')!
       .click();
 
-    http
-      .expectOne(`${API}/order/41/refunds`)
-      .flush(
-        {
-          error: {
-            code: 'REFUND_TOO_MUCH',
-            message: 'At most 1000.00 can be refunded',
-            details: [],
-          },
+    http.expectOne(`${API}/order/41/refunds`).flush(
+      {
+        error: {
+          code: 'REFUND_TOO_MUCH',
+          message: 'At most 1000.00 can be refunded',
+          details: [],
         },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
     await settle();
     expect(el().querySelector('[data-rf-error]')?.textContent).toContain('At most 1000.00');
     expect(detail().refundOpen()).toBe(true);
@@ -427,5 +428,23 @@ describe('Orders', () => {
     });
     const voided = el().querySelector('[data-void]')!;
     expect(voided.textContent).toContain('Spilled');
+  });
+
+  it('hides void and refund without the void permission', async () => {
+    TestBed.inject(AuthService).permissions.set(new Set(['pos']));
+    await openOrder(OPEN);
+    expect(el().querySelector('[data-od-void]')).toBeNull();
+    expect(el().querySelector('footer')?.textContent).toContain('payment');
+    await openOrder(PAID);
+    expect(el().querySelector('[data-od-refund]')).toBeNull();
+    expect(el().querySelector('footer')?.textContent).toContain('Done');
+  });
+
+  it('hides taking orders and payments without the pos permission', async () => {
+    TestBed.inject(AuthService).permissions.set(new Set(['void']));
+    await openOrder(OPEN);
+    expect(el().querySelector('[data-od-void]')).not.toBeNull();
+    expect(el().querySelector('footer')?.textContent).not.toContain('payment');
+    expect(el().querySelector('a[href="/pos"]')).toBeNull();
   });
 });

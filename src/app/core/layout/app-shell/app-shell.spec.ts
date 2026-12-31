@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../auth/auth.service';
 import { AppShell } from './app-shell';
 
 describe('AppShell', () => {
@@ -41,6 +42,39 @@ describe('AppShell', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows only the screens the user can open', () => {
+    const labels = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('a.sb-item .sb-label')].map((e) =>
+        e.textContent?.trim(),
+      );
+    expect(labels()).toEqual([]);
+
+    TestBed.inject(AuthService).permissions.set(new Set(['pos']));
+    fixture.detectChanges();
+    expect(labels()).toEqual(['POS', 'Tables', 'Orders', 'Customers']);
+    expect(fixture.nativeElement.querySelector('.rail-logo').getAttribute('href')).toBe('/pos');
+
+    TestBed.inject(AuthService).permissions.set(new Set(['settings', 'reports']));
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Dashboard', 'Tables', 'Reports', 'Store']);
+  });
+
+  it('shows who is signed in', () => {
+    TestBed.inject(AuthService).user.set({
+      id: 7,
+      name: 'Nok Phan',
+      username: 'nok',
+      email: 'n@x.co',
+      status: 'active',
+      storeId: 1,
+    });
+    fixture.detectChanges();
+    const user: HTMLElement = fixture.nativeElement.querySelector('.rail-user');
+    expect(user.textContent).toContain('NP');
+    expect(user.textContent).toContain('Nok Phan');
+    expect(user.textContent).toContain('@nok');
   });
 
   it('expands and collapses the sidebar, remembering the choice', () => {

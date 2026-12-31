@@ -10,12 +10,16 @@
       </p>
     </div>
     <div class="flex items-center gap-2">
-      <button type="button" (click)="openMerge()" class="ui-btn ui-btn--secondary">
-        <i class="hgi-stroke hgi-arrow-merge text-lg" aria-hidden="true"></i> Merge
-      </button>
-      <button type="button" (click)="openAdd()" class="ui-btn ui-btn--primary">
-        <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Table
-      </button>
+      @if (canServe()) {
+        <button type="button" (click)="openMerge()" class="ui-btn ui-btn--secondary">
+          <i class="hgi-stroke hgi-arrow-merge text-lg" aria-hidden="true"></i> Merge
+        </button>
+      }
+      @if (canEditFloor()) {
+        <button type="button" (click)="openAdd()" class="ui-btn ui-btn--primary">
+          <i class="hgi-stroke hgi-add-01 text-lg" aria-hidden="true"></i> Add Table
+        </button>
+      }
     </div>
     <app-header-tools />
   </div>
@@ -62,8 +66,9 @@
       <button
         type="button"
         (click)="open(t)"
+        [disabled]="!canServe()"
         [attr.aria-label]="'Table ' + t.name + ', ' + st.label"
-        class="text-left rounded-xl border-2 p-4 transition-all hover:shadow-sm {{ st.card }}"
+        class="text-left rounded-xl border-2 p-4 transition-all enabled:hover:shadow-sm {{ st.card }}"
       >
         <div class="flex items-start justify-between gap-2">
           <span class="text-lg font-semibold text-gray-900">{{ t.name }}</span>
@@ -104,7 +109,9 @@
         } @else {
           <i class="hgi-stroke hgi-table-01 text-2xl block mb-2" aria-hidden="true"></i>
           No tables in this section yet.
-          <button type="button" (click)="openAdd()" class="ui-link">Add one</button>
+          @if (canEditFloor()) {
+            <button type="button" (click)="openAdd()" class="ui-link">Add one</button>
+          }
         }
       </div>
     }

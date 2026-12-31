@@ -4,6 +4,7 @@ import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/commo
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Pos, toMenuItem } from './pos';
 import { apiErrorInterceptor } from '../../../../core/api/api-error.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { StoreService } from '../../../../core/store/store.service';
 import { ToastService } from '../../../../core/notify/toast.service';
 import { Product } from '../../../products/data/product.model';
@@ -189,6 +190,8 @@ describe('Pos', () => {
         pricesIncludeTax: true,
       },
     });
+
+    TestBed.inject(AuthService).permissions.set(new Set(['pos', 'discount']));
 
     fixture = TestBed.createComponent(Pos);
     component = fixture.componentInstance;
@@ -443,5 +446,19 @@ describe('Pos', () => {
     component.onSearch('curry');
     expect(component.category()).toBe('All');
     expect(component.menu().map((m) => m.name)).toEqual(['Green Curry']);
+  });
+
+  it('shows a discount but not the button without the discount permission', () => {
+    const button = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button.ui-link.money')].length;
+    component.add(item('Pad Thai'));
+    component.discountValue.set(20);
+    fixture.detectChanges();
+    expect(button()).toBe(1);
+
+    TestBed.inject(AuthService).permissions.set(new Set(['pos']));
+    fixture.detectChanges();
+    expect(button()).toBe(0);
+    expect(fixture.nativeElement.textContent).toContain('−฿20');
   });
 });

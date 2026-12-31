@@ -1,5 +1,6 @@
 import { computed, inject, Service, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { ApiRole, StaffService } from './staff.service';
 import { ADMIN_BADGE, CUSTOM_BADGES, Permission, Role, StaffUser } from './user.modal';
 
@@ -23,6 +24,7 @@ export function toRole(r: ApiRole, index: number): Role {
 @Service()
 export class StaffStore {
   private staffService = inject(StaffService);
+  private auth = inject(AuthService);
 
   readonly users = signal<StaffUser[]>([]);
   readonly roles = signal<Role[]>([]);
@@ -68,6 +70,32 @@ export class StaffStore {
         this.loadFailed.set(true);
       },
     });
+  }
+
+  // ---------- What the signed-in user may change (pos-api checks it too) ----------
+  /** only an Admin can add, change or delete roles */
+  readonly iAmAdmin = computed(() => {
+    const me = this.users().find((u) => u.id === this.auth.user()?.id);
+    return !!me && this.isAdmin(me);
+  });
+
+  /** nobody gives out more access than they have */
+  readonly rolesICanGive = computed(() => this.roles().filter((r) => this.withinMyAccess(r)));
+
+  /** nor changes the account of someone with more access */
+  canManage(u: StaffUser) {
+    return u.roleIds.every((id) => {
+      const role = this.roleById().get(id);
+      return !!role && this.withinMyAccess(role);
+    });
+  }
+
+  private withinMyAccess(role: Role) {
+    const mine = this.auth.permissions();
+    return (
+      this.iAmAdmin() ||
+      (role.id !== this.adminRoleId() && role.permissionIds.every((p) => mine.has(p)))
+    );
   }
 
   setRoles(roles: ApiRole[]) {

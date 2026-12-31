@@ -19,6 +19,7 @@ import {
 } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Logo } from '../../../shared/components/logo/logo';
+import { InitialsPipe } from '../../../shared/pipes/initials.pipe';
 import { ConfirmService } from '../../notify/confirm.service';
 import { BOTTOM_NAV, MAIN_NAV } from './nav';
 import { AuthService } from '../../auth/auth.service';
@@ -35,7 +36,7 @@ function readExpanded(): boolean {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Logo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet, Logo, InitialsPipe],
   templateUrl: './app-shell.html',
   host: {
     class: 'app-shell', // was <body class="app-shell">
@@ -46,10 +47,11 @@ export class AppShell {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private confirm = inject(ConfirmService);
-  private auth = inject(AuthService);
+  protected auth = inject(AuthService);
 
-  nav = MAIN_NAV;
-  bottomNav = BOTTOM_NAV;
+  /** only the screens the user can open */
+  nav = computed(() => MAIN_NAV.filter((item) => this.auth.canOpen(item.link)));
+  bottomNav = computed(() => BOTTOM_NAV.filter((item) => this.auth.canOpen(item.link)));
   menuOpen = signal(false);
 
   /** Desktop: sidebar shows names. Remembered between visits. */

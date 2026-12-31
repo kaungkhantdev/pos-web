@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -81,6 +82,7 @@ function periodRange(p: Period, now = new Date()) {
   host: { class: 'block' },
 })
 export class Reports {
+  protected auth = inject(AuthService);
   private toast = inject(ToastService);
   private reportsService = inject(ReportsService);
 

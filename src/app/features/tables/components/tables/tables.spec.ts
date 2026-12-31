@@ -4,6 +4,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Tables } from './tables';
 import { apiErrorInterceptor } from '../../../../core/api/api-error.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { StoreService } from '../../../../core/store/store.service';
 import { ConfirmService } from '../../../../core/notify/confirm.service';
 import { ToastService } from '../../../../core/notify/toast.service';
@@ -92,6 +93,8 @@ describe('Tables', () => {
 
     TestBed.inject(StoreService).load(1).subscribe();
     http.expectOne(`${API}/store/1`).flush({ data: { id: 1, name: 'Main Store' } });
+
+    TestBed.inject(AuthService).permissions.set(new Set(['pos', 'settings']));
 
     fixture = TestBed.createComponent(Tables);
     component = fixture.componentInstance;
@@ -197,15 +200,31 @@ describe('Tables', () => {
     component.transferTo.set(2);
     component.transfer();
 
-    http
-      .expectOne(`${API}/dining-table/1/transfer`)
-      .flush(
-        {
-          error: { code: 'TABLE_NOT_AVAILABLE', message: "Table T2 isn't available", details: [] },
-        },
-        { status: 409, statusText: 'Conflict' },
-      );
+    http.expectOne(`${API}/dining-table/1/transfer`).flush(
+      {
+        error: { code: 'TABLE_NOT_AVAILABLE', message: "Table T2 isn't available", details: [] },
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     reload();
     expect(error).toHaveBeenCalledWith('Table not transferred', expect.stringContaining('T2'));
+  });
+
+  it('shows the floor plan button only with settings, and the table actions only with pos', () => {
+    const auth = TestBed.inject(AuthService);
+    const card = () => el().querySelector<HTMLButtonElement>('[aria-label^="Table "]')!;
+    const head = () => el().querySelector('.page-head')!.textContent!;
+
+    auth.permissions.set(new Set(['pos']));
+    fixture.detectChanges();
+    expect(head()).toContain('Merge');
+    expect(head()).not.toContain('Add Table');
+    expect(card().disabled).toBe(false);
+
+    auth.permissions.set(new Set(['settings']));
+    fixture.detectChanges();
+    expect(head()).not.toContain('Merge');
+    expect(head()).toContain('Add Table');
+    expect(card().disabled).toBe(true);
   });
 });

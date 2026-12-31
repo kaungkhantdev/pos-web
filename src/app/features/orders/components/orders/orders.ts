@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -63,6 +64,7 @@ const toRow = (o: OrderSummary): OrderRow => ({
 })
 export class Orders {
   private router = inject(Router);
+  protected auth = inject(AuthService);
   private toast = inject(ToastService);
   private orderService = inject(OrderService);
 
